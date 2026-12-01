@@ -18,7 +18,7 @@
           <strong class="text-[color:var(--soi-ink)] font-semibold">
             <span :class="{ 'soi-skel': species === null }">{{ fmt(species) }}</span> {{ t('species') }}
           </strong>
-          {{ t('lead2') }}
+          {{ t('lead2') }}<template v-if="catalogue !== null"> ({{ t('inCat', { n: fmt(catalogue) }) }})</template>.
         </p>
 
         <div class="mt-8 max-w-xl">
@@ -128,7 +128,8 @@ const t = useT({
     ofItaly: 'of Italy',
     lead1: 'The reference catalogue of Italian hoverflies — names, synonyms, literature, specimen records and identification keys for',
     species: 'species',
-    lead2: 'from the peninsula and its islands.',
+    lead2: 'recorded from the peninsula and its islands',
+    inCat: '{n} in the whole catalogue',
     searchLabel: 'Search a hoverfly name',
     placeholder: 'Search a genus or species, e.g. Eristalis tenax',
     orStart: 'Or start from',
@@ -144,7 +145,8 @@ const t = useT({
     ofItaly: 'd’Italia',
     lead1: 'Il catalogo di riferimento dei sirfidi italiani — nomi, sinonimi, letteratura, record di esemplari e chiavi di identificazione per',
     species: 'specie',
-    lead2: 'della penisola e delle isole.',
+    lead2: 'segnalate nella penisola e nelle isole',
+    inCat: '{n} in tutto il catalogo',
     searchLabel: 'Cerca il nome di un sirfide',
     placeholder: 'Cerca un genere o una specie, es. Eristalis tenax',
     orStart: 'Oppure parti da',
@@ -160,7 +162,8 @@ const t = useT({
 
 const stats = useSoiStats()
 const images = useSoiImages()
-const species = computed(() => stats.family.species)
+const species = computed(() => stats.italy.species)
+const catalogue = computed(() => stats.family.species)
 
 const plates = computed(() => [
   {

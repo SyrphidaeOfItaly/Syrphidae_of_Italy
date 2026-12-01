@@ -196,11 +196,14 @@ export async function buildGraph(associations, { focalOtuId = null } = {}) {
       resourceIsFocal: isFocal(a.object),
       consumerOtu: a.subject.base_class === 'Otu' ? a.subject.id : null,
       resourceOtu: a.object.base_class === 'Otu' ? a.object.id : null,
-      relationship: a.biological_relationship?.name || 'Associated with'
+      relationship: a.biological_relationship?.name || 'Associated with',
+      // read from the resource side, e.g. "Phytophagous on" → "Host of" (set in TaxonWorks)
+      inverted: a.biological_relationship?.inverted_name || ''
     }))
 
   // Seed level 0: hoverflies; otherwise the page's own taxon; otherwise the first subject
   const level = new Map() // name key → level
+  const hasFocal = edges.some((e) => e.consumerIsFocal || e.resourceIsFocal)
   edges.forEach((e) => {
     if (e.consumerIsFocal) level.set(e.consumer.key, 0)
     if (e.resourceIsFocal) level.set(e.resource.key, 0)
@@ -225,9 +228,21 @@ export async function buildGraph(associations, { focalOtuId = null } = {}) {
       else if (c !== undefined) [cl, rl] = [c, c - 1]
       else if (r !== undefined) [cl, rl] = [r + 1, r]
       else continue
+      // The middle column is for hoverflies only. Another animal that shares a hoverfly's resource
+      // (e.g. an aphid feeding on a plant a hoverfly visits) goes one column further out, beside
+      // that resource; same on the enemies' side.
+      let co = false
+      if (hasFocal && cl === 0 && !e.consumerIsFocal && !level.has(e.consumer.key)) {
+        cl = rl - 1
+        co = true
+      }
+      if (hasFocal && rl === 0 && !e.resourceIsFocal && !level.has(e.resource.key)) {
+        rl = cl + 1
+        co = true
+      }
       if (!level.has(e.consumer.key)) level.set(e.consumer.key, cl)
       if (!level.has(e.resource.key)) level.set(e.resource.key, rl)
-      placed.push({ edge: e, cLevel: cl, rLevel: rl })
+      placed.push({ edge: e, cLevel: cl, rLevel: rl, co })
       done.add(e.id)
       changed = true
     }
@@ -237,21 +252,24 @@ export async function buildGraph(associations, { focalOtuId = null } = {}) {
   // Nodes per (level, name); links aggregated per pair + relationship
   const nodes = new Map()
   const links = new Map()
-  const nodeFor = (n, lvl, group) => {
+  const nodeFor = (n, lvl, group, co = false) => {
     const id = `${lvl}|${n.key}`
-    if (!nodes.has(id)) nodes.set(id, { ...n, id, level: lvl, count: 0, groups: new Map() })
+    if (!nodes.has(id)) nodes.set(id, { ...n, id, level: lvl, count: 0, groups: new Map(), co: true })
     const node = nodes.get(id)
+    if (!co) node.co = false // "co" = only here because it shares a resource or an enemy with a hoverfly
     node.count++
     if (group) node.groups.set(group, (node.groups.get(group) || 0) + 1)
     return node
   }
-  for (const { edge: e, cLevel, rLevel } of placed) {
+  for (const { edge: e, cLevel, rLevel, co } of placed) {
     // The relationship that puts a node in its column: for resources the link to their consumer,
-    // for enemies the link to their prey/host.
-    const c = nodeFor(e.consumer, cLevel, cLevel > 0 ? e.relationship : null)
-    const r = nodeFor(e.resource, rLevel, rLevel < 0 ? e.relationship : null)
+    // for enemies the link to their prey/host. A node moved outwards ("co") is grouped by its own link.
+    const cCo = co && cLevel < rLevel
+    const rCo = co && rLevel > cLevel && rLevel > 0
+    const c = nodeFor(e.consumer, cLevel, cLevel > 0 || cCo ? e.relationship : null, cCo)
+    const r = nodeFor(e.resource, rLevel, rLevel < 0 || rCo ? e.relationship : null, rCo)
     const lk = `${c.id}>${r.id}>${e.relationship}`
-    if (!links.has(lk)) links.set(lk, { from: c.id, to: r.id, relationship: e.relationship, slot: slotOf(e.relationship), count: 0, ids: [] })
+    if (!links.has(lk)) links.set(lk, { from: c.id, to: r.id, relationship: e.relationship, inverted: e.inverted, slot: slotOf(e.relationship), count: 0, ids: [] })
     links.get(lk).count++
     links.get(lk).ids.push(e.id)
   }

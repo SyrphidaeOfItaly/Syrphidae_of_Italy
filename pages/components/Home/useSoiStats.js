@@ -72,9 +72,68 @@ async function countNames(taxonId, rank, validity) {
   return Number(headers['pagination-total']) || 0
 }
 
+// ---- Species and genera recorded in Italy ---------------------------------------------
+// A species counts as Italian when TaxonWorks has at least one occurrence of it in Italy:
+// an asserted distribution in Italy (or an Italian region), a specimen or a literature
+// record collected in Italy. All of these reach the DwC occurrences with country = Italy.
+// Species without any (e.g. expected species included in the keys, or extra-Italian
+// species held in Italian collections) are in SoI but not counted as Italian.
+const plainName = (s) =>
+  String(s || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s*\([^)]*\)\s*/g, ' ') // no subgenus
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+
+async function speciesNames(validity) {
+  const { data } = await makeAPIRequest.get('/taxon_names', {
+    params: {
+      'taxon_name_id[]': SYRPHIDAE.taxonId,
+      descendants: true,
+      validity,
+      'rank[]': RANK.species,
+      per: 5000
+    }
+  })
+  return Array.isArray(data) ? data : []
+}
+
+async function italianNames() {
+  const out = new Set()
+  for (let page = 1; page <= 20; page++) {
+    const { data, headers } = await makeAPIRequest.get('/dwc_occurrences.json', {
+      params: { country: 'Italy', per: 1000, page }
+    })
+    const rows = Array.isArray(data) ? data : []
+    rows.forEach((r) => {
+      if (r.genus && r.specificEpithet) out.add(plainName(`${r.genus} ${r.specificEpithet}`))
+    })
+    const total = Number(headers?.['pagination-total']) || 0
+    if (rows.length < 1000 || page * 1000 >= total) break
+  }
+  return out
+}
+
+async function countItalian() {
+  const [valid, invalid, italy] = await Promise.all([speciesNames(true), speciesNames(false), italianNames()])
+  const validById = new Map(valid.map((v) => [v.id, v]))
+  const inItaly = new Set()
+  valid.forEach((v) => italy.has(plainName(v.cached)) && inItaly.add(v.id))
+  // records filed under a synonym count for the valid species
+  invalid.forEach((v) => {
+    const to = v.cached_valid_taxon_name_id
+    if (to && validById.has(to) && italy.has(plainName(v.cached))) inItaly.add(to)
+  })
+  const genera = new Set([...inItaly].map((id) => plainName(validById.get(id)?.cached).split(' ')[0]))
+  return { species: inItaly.size, genera: genera.size, ids: inItaly }
+}
+
 const state = reactive({
   loaded: false,
   family: { species: null, genera: null, invalid: null },
+  // recorded in Italy (see countItalian); null while loading
+  italy: { species: null, genera: null, ids: null },
   stats: {},
   subfamilies: {}
 })
@@ -90,6 +149,7 @@ export function useSoiStats() {
       countNames(SYRPHIDAE.taxonId, RANK.species, true).then((n) => (state.family.species = n)),
       countNames(SYRPHIDAE.taxonId, RANK.genus, true).then((n) => (state.family.genera = n)),
       countNames(SYRPHIDAE.taxonId, RANK.species, false).then((n) => (state.family.invalid = n)),
+      countItalian().then((r) => Object.assign(state.italy, r)),
       ...SUBFAMILIES.map(async (s) => {
         const [species, genera] = await Promise.all([
           countNames(s.taxonId, RANK.species, true),

@@ -312,10 +312,40 @@
         >
       </p>
       <p
+        v-if="tip.sentence"
+        class="ba-tip-sentence"
+      >
+        <span :class="tip.sentence.aItalic && 'italic'">{{ tip.sentence.a }}</span>
+        {{ tip.sentence.verb }}
+        <span :class="tip.sentence.bItalic && 'italic'">{{ tip.sentence.b }}</span>
+      </p>
+      <dl
+        v-if="tip.rows?.length"
+        class="ba-tip-rows"
+      >
+        <div
+          v-for="(r, i) in tip.rows"
+          :key="i"
+        >
+          <dt>{{ r.verb }}</dt>
+          <dd>
+            <span :class="r.italic && 'italic'">{{ r.name }}</span>
+            <small>{{ r.count }}</small>
+          </dd>
+        </div>
+      </dl>
+      <p
         v-for="(line, i) in tip.lines"
         :key="i"
+        class="ba-tip-meta"
       >
         {{ line }}
+      </p>
+      <p
+        v-if="tip.refs"
+        class="ba-tip-refs"
+      >
+        {{ tip.refs }}
       </p>
       <p
         v-if="tip.hint"
@@ -351,9 +381,13 @@ const t = useT({
   en: {
     level0: 'Hoverflies',
     'level-1': 'Visits, feeds on',
-    'level-2': '…which feed on',
+    'level-2': 'What the prey feed on',
     level1: 'Natural enemies',
     level2: '…and their enemies',
+    'co-2': 'Other species on these plants',
+    co2: 'Other hosts of these enemies',
+    rec: '{n} record',
+    recs: '{n} records',
     open: 'Click to open its page',
     expand: 'Click to list the {n} taxa',
     collapse: 'Click to group again',
@@ -381,9 +415,13 @@ const t = useT({
   it: {
     level0: 'Sirfidi',
     'level-1': 'Visita, si nutre di',
-    'level-2': '…che si nutrono di',
+    'level-2': 'Di cosa si nutrono le prede',
     level1: 'Nemici naturali',
     level2: '…e i loro nemici',
+    'co-2': 'Altre specie su queste piante',
+    co2: 'Altri ospiti di questi nemici',
+    rec: '{n} record',
+    recs: '{n} record',
     open: 'Clicca per aprire la sua pagina',
     expand: 'Clicca per elencare i {n} taxa',
     collapse: 'Clicca per raggruppare di nuovo',
@@ -410,12 +448,31 @@ const t = useT({
   }
 })
 const relLabel = (label) => relationshipLabel(label, isIt.value)
+// How a relationship reads from each side: "visits the flowers of" / "flowers visited by"
+const VERBS = {
+  'flower visitation': { en: ['Visits the flowers of', 'Flowers visited by'], it: ['Visita i fiori di', 'Fiori visitati da'] },
+  'phytophagous on': { en: ['Feeds on', 'Host plant of'], it: ['Si nutre di', 'Pianta ospite di'] },
+  'predator of': { en: ['Preys on', 'Prey of'], it: ['Preda', 'Preda di'] },
+  'parasitoid of': { en: ['Parasitoid of', 'Host of'], it: ['Parassitoide di', 'Ospite di'] },
+  'saprophagous on': { en: ['Feeds on (decaying)', 'Decaying food of'], it: ['Si nutre di (in decomposizione)', 'Cibo in decomposizione di'] },
+  'pollen transport': { en: ['Carries pollen of', 'Pollen carried by'], it: ['Trasporta polline di', 'Polline trasportato da'] }
+}
+function verb(l, inverse) {
+  const v = VERBS[String(l.relationship).toLowerCase()]
+  if (v) return v[isIt.value ? 'it' : 'en'][inverse ? 1 : 0]
+  if (!inverse) return relLabel(l.relationship)
+  return l.inverted ? relLabel(l.inverted) : `${relLabel(l.relationship)} (${isIt.value ? 'inverso' : 'inverse'})`
+}
+const recText = (n) => t(n === 1 ? 'rec' : 'recs', { n })
 // "Ichneumonidae: Diplazontinae" for natural enemies, the family otherwise
 const familyText = (n) => (n.level > 0 && n.subfamily && n.family ? `${n.family}: ${n.subfamily}` : n.family)
 const records = (n) => t(n === 1 ? 'record' : 'records', { n })
 // " (larva)" after a name or relationship, when the association records a life stage
 const stageText = (list) => (list?.length ? ` (${list.map((x) => x.toLowerCase()).join(', ')})` : '')
-const colTitle = (level) => t(`level${Math.max(-2, Math.min(2, level))}`)
+const colTitle = (level, col) =>
+  col?.nodes?.length && Math.abs(level) === 2 && col.nodes.every((n) => n.co || n.members?.every((m) => m.co))
+    ? t(`co${level}`)
+    : t(`level${Math.max(-2, Math.min(2, level))}`)
 // "Sources: [2] De Buck, 1990; [4] Sommaggio, Burgio & Guerrieri, 2014"
 function sourcesOf(links) {
   const ids = [...new Set(links.flatMap((l) => l.sources || []))]
@@ -581,8 +638,13 @@ const layout = computed(() => {
   // A column whose outer side receives links from a further column (e.g. the
   // aphids, linked to their host plants) shows families after each name instead,
   // so those links can reach the names.
-  const inlineFam = cols.map((c) => c.level !== 0 && cols.some((o) => Math.sign(o.level) === Math.sign(c.level) && Math.abs(o.level) > Math.abs(c.level)))
-  const showFam = (node) => !node.isFamily && node.level !== 0 && node.family && !inlineLevels.has(node.level)
+  // The hoverflies get their family too (balancing e.g. Aphididae on the far left): in a family
+  // column when nothing lies beyond them, after each name when their enemies are drawn there.
+  const focalOuter = cols.some((o) => o.level !== 0 && sideOf(o.level) === sideOf(0))
+  const inlineFam = cols.map((c) =>
+    c.level === 0 ? focalOuter : cols.some((o) => Math.sign(o.level) === Math.sign(c.level) && Math.abs(o.level) > Math.abs(c.level))
+  )
+  const showFam = (node) => !node.isFamily && node.family && !inlineLevels.has(node.level)
   const inlineLevels = new Set(cols.filter((c, i) => inlineFam[i]).map((c) => c.level))
   const colName = cols.map((c, i) => Math.max(0, ...c.nodes.map((nd) => nameW(nd, inlineFam[i]))))
   const famLines = (nd) => (nd.level > 0 && nd.subfamily ? [nd.subfamily, nd.family] : [nd.family])
@@ -624,7 +686,7 @@ const layout = computed(() => {
     titles.push({
       level: col.level,
       y: 14,
-      text: colTitle(col.level),
+      text: colTitle(col.level, col),
       x: side === 'left' ? xs[i] + 10 : xs[i] - 10,
       anchor: side === 'left' ? 'end' : 'start'
     })
@@ -773,7 +835,7 @@ const layout = computed(() => {
   // Family column: one label per run of names of the same family, with a bracket
   const families = []
   cols.forEach((c, i) => {
-    if (c.level === 0 || !colFam[i]) return
+    if (!colFam[i]) return
     const side = sideOf(c.level)
     const x = xs[i]
     const bx = side === 'left' ? x - 12 - colName[i] - 8 : x + 12 + colName[i] + 8
@@ -847,7 +909,7 @@ const layout = computed(() => {
 
 // set while laying out: levels whose families are written after the names
 let inlineLevelSet = new Set()
-const inlineLevel = (node) => !node.isFamily && node.level !== 0 && node.family && inlineLevelSet.has(node.level)
+const inlineLevel = (node) => !node.isFamily && node.family && inlineLevelSet.has(node.level)
 
 function place(node, x, y, side) {
   const r = radius(node.count) + (node.level === 0 ? 1.5 : 0)
@@ -958,17 +1020,20 @@ const tip = computed(() => {
     const node = nodeById.value.get(h.id)
     if (!node) return null
     const mine = layout.value.links.filter((l) => l.from === h.id || l.to === h.id)
-    let lines = mine.map((l) => {
-      const other = nodeById.value.get(l.from === h.id ? l.to : l.from)
-      return l.from === h.id
-        ? `${relLabel(l.relationship)}${stageText(l.stages?.from)} ${other?.label || ''} (${l.count})`
-        : `${other?.label || ''}${stageText(l.stages?.from)} — ${relLabel(l.relationship).toLowerCase()} ${t('it')}${stageText(l.stages?.to)} (${l.count})`
+    const rows = mine.map((l) => {
+      const mineIsConsumer = l.from === h.id
+      const other = nodeById.value.get(mineIsConsumer ? l.to : l.from)
+      return {
+        verb: verb(l, !mineIsConsumer) + stageText(mineIsConsumer ? l.stages?.from : l.stages?.to),
+        name: (other?.label || '') + stageText(mineIsConsumer ? l.stages?.to : l.stages?.from),
+        italic: !!other?.italic,
+        count: recText(l.count)
+      }
     })
-    if (node.isFamily) lines = [node.members.map((m) => m.name).join(', '), ...lines]
+    const lines = node.isFamily ? [node.members.map((m) => m.name).join(', ')] : []
     const refs = sourcesOf(mine)
-    if (refs) lines.push(refs)
     const hint = node.isFamily ? t('expand', { n: node.members.length }) : node.otuId && !node.current ? t('open') : ''
-    return { node, lines, hint, ...pos(node.x, node.y) }
+    return { node, rows, lines, refs, hint, ...pos(node.x, node.y) }
   }
   const l = layout.value.links.find((x) => x.id === h.id)
   if (!l) return null
@@ -976,11 +1041,15 @@ const tip = computed(() => {
   const b = nodeById.value.get(l.to)
   return {
     node: null,
-    lines: [
-      `${a.label}${stageText(l.stages?.from)} — ${relLabel(l.relationship).toLowerCase()} — ${b.label}${stageText(l.stages?.to)}`,
-      records(l.count),
-      sourcesOf([l])
-    ].filter(Boolean),
+    sentence: {
+      a: a.label + stageText(l.stages?.from),
+      aItalic: !!a.italic,
+      verb: verb(l, false).toLowerCase(),
+      b: b.label + stageText(l.stages?.to),
+      bItalic: !!b.italic
+    },
+    lines: [recText(l.count)],
+    refs: sourcesOf([l]),
     hint: '',
     ...pos((a.x + b.x) / 2, (a.y + b.y) / 2)
   }
@@ -1369,10 +1438,46 @@ html.dark .ba-graph {
   background: rgba(var(--color-base-content), 0.1);
   margin-top: 0.05rem;
 }
+.ba-tip-sentence {
+  font-size: 13px;
+  line-height: 1.45;
+}
+.ba-tip-rows {
+  margin: 6px 0 0;
+}
+.ba-tip-rows > div + div {
+  margin-top: 5px;
+}
+.ba-tip-rows dt {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.ba-tip-rows dd {
+  margin: 0;
+  font-size: 13px;
+}
+.ba-tip-rows small,
+.ba-tip-meta {
+  font-size: 11px;
+  opacity: 0.65;
+}
+.ba-tip-rows small {
+  margin-left: 6px;
+}
+.ba-tip-refs {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  opacity: 0.8;
+}
 .ba-tip {
   position: absolute;
   z-index: 20;
-  max-width: 260px;
+  max-width: 280px;
   pointer-events: none;
   background: rgb(var(--color-base-content));
   color: rgb(var(--color-base-foreground));
