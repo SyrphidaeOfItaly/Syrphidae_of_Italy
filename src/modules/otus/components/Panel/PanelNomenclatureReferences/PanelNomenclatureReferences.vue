@@ -9,10 +9,13 @@
       <h2 class="text-md">
         Nomenclature references ({{ store.catalog.sources.length }})
       </h2>
-      <PanelDropdown
-        :menu-options="menuOptions"
-        panel-key="taxonomy"
-      />
+      <div class="flex items-center gap-2">
+        <CopyAllButton :items="store.catalog.sources" />
+        <PanelDropdown
+          :menu-options="menuOptions"
+          panel-key="taxonomy"
+        />
+      </div>
     </VCardHeader>
 
     <ul class="text-sm">
@@ -53,6 +56,7 @@ import { useOtuStore } from '@/modules/otus/store/store'
 import PanelNomenclatureShowMore from '../PanelNomenclature/PanelNomenclatureShowMore.vue'
 import PanelReferenceRow from './PanelReferenceRow.vue'
 import PanelDropdown from '../PanelDropdown.vue'
+import CopyAllButton from '@/components/Copy/CopyAllButton.vue'
 
 const MAX_REFERENCES = 2
 

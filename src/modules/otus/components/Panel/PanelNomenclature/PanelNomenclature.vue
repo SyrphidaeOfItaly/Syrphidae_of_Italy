@@ -9,10 +9,17 @@
       <h2 class="text-md">
         {{ t('title') }} ({{ store.catalog.timeline.length }})
       </h2>
-      <PanelDropdown
-        :menu-options="menuOptions"
-        panel-key="taxonomy"
-      />
+      <div class="flex items-center gap-2">
+        <!-- the whole nomenclatural history as text, in date order (ready for a synonymy list) -->
+        <CopyAllButton
+          :items="(store.catalog.timeline || []).map((c) => c.label)"
+          :tip="t('copyTip')"
+        />
+        <PanelDropdown
+          :menu-options="menuOptions"
+          panel-key="taxonomy"
+        />
+      </div>
     </VCardHeader>
 
     <!-- The history in one line, then how to read it -->
@@ -196,6 +203,7 @@ import SynonymyList from './SynonymyList.vue'
 import ChronoList from './ChronoList.vue'
 import { splitLabel, splitRef, entryKind } from './nomenEntry'
 import PanelDropdown from '../PanelDropdown.vue'
+import CopyAllButton from '@/components/Copy/CopyAllButton.vue'
 import NomenRuler from './NomenRuler.vue'
 import { useT } from '@/utils/soiLang.js'
 
@@ -211,6 +219,7 @@ defineProps({
 const t = useT({
   en: {
     title: 'Nomenclature',
+    copyTip: 'Copy the whole nomenclatural history as text, in date order, one entry per line',
     ownOnly: 'Only the history of this name.',
     showFull: 'Show the whole history of the valid name ({n})',
     fullHistory: 'The whole history of the valid name.',
@@ -239,6 +248,7 @@ const t = useT({
     fewer: 'fewer names'
   },
   it: {
+    copyTip: 'Copia tutta la storia nomenclaturale come testo, in ordine di data, una voce per riga',
     title: 'Nomenclatura',
     ownOnly: 'Solo la storia di questo nome.',
     showFull: 'Mostra tutta la storia del nome valido ({n})',

@@ -8,8 +8,17 @@
       />
     </ClientOnly>
     <VCardHeader class="flex justify-between">
-      <h2 class="text-md">Descendants and synonyms</h2>
-      <PanelDropdown panel-key="panel:descendants" />
+      <h2 class="text-md">
+        {{ isLeaf ? t('synonyms') : t('title') }}<template v-if="isLeaf && hasRecords"> ({{ taxonomy.nomenclatural_synonyms.length }})</template>
+      </h2>
+      <div class="flex items-center gap-2">
+        <CopyAllButton
+          v-if="hasRecords"
+          :items="copyLines"
+          :tip="t('copyTip')"
+        />
+        <PanelDropdown panel-key="panel:descendants" />
+      </div>
     </VCardHeader>
     <VCardContent class="text-sm">
       <ul class="tree ml-2">
@@ -20,7 +29,7 @@
           />
         </AnimationOpacity>
       </ul>
-      <span v-if="!hasRecords && !isLoading">No records found.</span>
+      <span v-if="!hasRecords && !isLoading">{{ isLeaf ? t('noSynonyms') : t('none') }}</span>
     </VCardContent>
   </VCard>
 </template>
@@ -31,6 +40,13 @@ import { useOtuPageRequest } from '@/modules/otus/helpers/useOtuPageRequest'
 import DescendantsTree from './DescendantsTree.vue'
 import TaxonWorks from '../../../services/TaxonWorks'
 import PanelDropdown from '../PanelDropdown.vue'
+import CopyAllButton from '@/components/Copy/CopyAllButton.vue'
+import { useT } from '@/utils/soiLang.js'
+
+const t = useT({
+  en: { title: 'Descendants and synonyms', synonyms: 'Synonyms', none: 'No records found.', noSynonyms: 'No synonyms recorded.', copyTip: 'Copy the names and their synonyms as text, oldest synonym first' },
+  it: { title: 'Taxa inclusi e sinonimi', synonyms: 'Sinonimi', none: 'Nessun dato.', noSynonyms: 'Nessun sinonimo registrato.', copyTip: 'Copia i nomi e i loro sinonimi come testo, dal sinonimo più antico' }
+})
 
 const props = defineProps({
   otuId: {
@@ -41,6 +57,19 @@ const props = defineProps({
 
 const taxonomy = ref(null)
 const isLoading = ref(false)
+
+// a taxon with nothing below it (a species, or a subspecies)
+const isLeaf = computed(() => !!taxonomy.value && !taxonomy.value.descendants.length)
+
+// Text to copy: each name, then its synonyms (oldest first) as "= Name Author, year"
+const yearOf = (html) => Number((String(html).replace(/<[^>]+>/g, '').match(/\b(1[5-9]\d\d|20\d\d)\b/) || [])[1]) || 9999
+const synLines = (node) => [...(node.nomenclatural_synonyms || [])].sort((a, b) => yearOf(a) - yearOf(b)).map((x) => `= ${x}`)
+const copyLines = computed(() => {
+  const tx = taxonomy.value
+  if (!tx) return []
+  if (!tx.descendants.length) return [tx.name, ...synLines(tx)]
+  return tx.descendants.flatMap((d) => [d.name, ...synLines(d)])
+})
 
 const hasRecords = computed(
   () =>
