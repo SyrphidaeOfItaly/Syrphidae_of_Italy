@@ -24,7 +24,7 @@
       v-if="isOpen"
       ref="submenu"
       role="menu"
-      class="absolute top-full left-0 bg-base-background break-keep text-nowrap mt-2 z-50 shadow min-w-full leading-5"
+      class="absolute top-full left-0 bg-base-background break-keep text-nowrap mt-2 z-50 shadow min-w-full leading-5 soi-submenu"
       @keydown="handleSubmenuKeydown"
     >
       <div
@@ -37,15 +37,25 @@
           role="menuitem"
           class="block px-4 py-2 text-base-content focus-visible:bg-base-foreground focus-visible:outline-none"
         >
-          {{ menuLabel(item.label) }}
+          <span class="block font-medium">{{ menuLabel(item.label) }}</span>
+          <span
+            v-if="item.description"
+            class="soi-menu-desc"
+            >{{ menuLabel(item.description) }}</span
+          >
         </RouterLink>
       </div>
+      <ReleaseLine
+        v-if="releaseLine"
+        @navigate="isOpen = false"
+      />
     </div>
   </div>
 </template>
 
 <script setup>
 import { menuLabel } from '@/utils/soiLang.js'
+import ReleaseLine from './ReleaseLine.vue'
 import { ref, nextTick, useTemplateRef, onMounted, onBeforeUnmount } from 'vue'
 
 defineProps({
@@ -57,6 +67,12 @@ defineProps({
   label: {
     type: String,
     required: true
+  },
+
+  // show the latest data release at the bottom (What's new)
+  releaseLine: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -111,3 +127,18 @@ function handleClickOutside(e) {
 onMounted(() => document.addEventListener('click', handleClickOutside))
 onBeforeUnmount(() => document.removeEventListener('click', handleClickOutside))
 </script>
+
+<style scoped>
+.soi-submenu {
+  min-width: 13.5rem;
+}
+.soi-menu-desc {
+  display: block;
+  margin-top: 0.05rem;
+  font-size: 0.66rem;
+  line-height: 1.25;
+  opacity: 0.55;
+  white-space: normal;
+  max-width: 16rem;
+}
+</style>

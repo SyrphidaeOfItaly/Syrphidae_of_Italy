@@ -3,8 +3,132 @@
     ref="rootEl"
     class="ba-graph relative"
   >
-    <!-- Toolbar: relationship filters (= legend), search, grouping, downloads -->
+    <!-- Search: find a taxon, keep it to draw only its network -->
+    <div
+      v-if="searchable"
+      class="ba-findbar print:hidden"
+    >
+      <label
+        v-if="searchable"
+        class="ba-search"
+      >
+        <span class="sr-only">{{ t('find') }}</span>
+        <input
+          v-model="query"
+          type="search"
+          :placeholder="t(pickable ? (picked.length ? 'findMore' : 'findPick') : 'find')"
+          @keydown.enter.prevent="pickable && addPicks()"
+        />
+        <span
+          v-if="query.trim().length > 1"
+          class="text-xs opacity-60 whitespace-nowrap"
+          >{{ t('matches', { n: pickable ? poolMatches.length : matches.length }) }}</span
+        >
+        <button
+          v-if="pickable && poolMatches.length"
+          type="button"
+          class="ba-add"
+          :title="t('addTitle')"
+          @click.prevent="addPicks"
+        >
+          {{ t('add') }}
+        </button>
+      </label>
+
+      <button
+        v-if="pickable && hoverflyNames.length > 1"
+        type="button"
+        :class="['ba-add', { on: comparing }]"
+        :aria-expanded="comparing"
+        @click="comparing = !comparing"
+      >
+        ⇄ {{ t('compare') }}
+      </button>
+
+      <div
+        v-if="pickable && picked.length"
+        class="flex flex-wrap items-center gap-1.5"
+      >
+        <span class="text-xs font-semibold opacity-70">{{ t('showingOnly') }}</span>
+        <button
+          v-for="p in picked"
+          :key="p.key"
+          type="button"
+          class="ba-pick"
+          :title="t('removeTitle')"
+          @click="removePick(p.key)"
+        >
+          <span :class="p.italic && 'italic'">{{ p.name }}</span> ×
+        </button>
+        <button
+          type="button"
+          class="ba-pick-clear"
+          @click="emit('update:picked', [])"
+        >
+          {{ t('showAll') }}
+        </button>
+      </div>
+    </div>
+
+    <!-- Compare two hoverflies -->
+    <div
+      v-if="pickable && comparing"
+      class="ba-compare print:hidden"
+    >
+      <label class="ba-cmp-field">
+        <span>{{ t('hoverflyA') }}</span>
+        <input
+          v-model="cmpA"
+          list="ba-hoverflies"
+          type="search"
+          :placeholder="t('typeHoverfly')"
+        />
+      </label>
+      <button
+        type="button"
+        class="ba-swap"
+        :title="t('swap')"
+        :aria-label="t('swap')"
+        @click="swapAB"
+      >
+        ⇄
+      </button>
+      <label class="ba-cmp-field">
+        <span>{{ t('hoverflyB') }}</span>
+        <input
+          v-model="cmpB"
+          list="ba-hoverflies"
+          type="search"
+          :placeholder="t('typeHoverfly')"
+        />
+      </label>
+      <datalist id="ba-hoverflies">
+        <option
+          v-for="h in hoverflyNames"
+          :key="h.key"
+          :value="h.name"
+        />
+      </datalist>
+      <p
+        v-if="comparePair && shared"
+        class="ba-shared"
+      >
+        <template v-if="shared.length">
+          <b>{{ t('inCommon') }}:&nbsp;</b>
+          <span
+            v-for="(x, i) in shared"
+            :key="x.id"
+          >
+            <i v-if="x.italic">{{ x.name }}</i><span v-else>{{ x.name }}</span>{{ i < shared.length - 1 ? ', ' : '' }}
+          </span>
+        </template>
+        <template v-else>{{ t('nothingInCommon') }}</template>
+      </p>
+    </div>
+
+    <!-- Legend (= filters by kind of link), grouping, downloads -->
     <div class="flex flex-wrap items-center gap-x-4 gap-y-2 mb-3 print:hidden">
+      <span class="text-xs font-semibold opacity-60">{{ t('linksLabel') }}</span>
       <div
         class="flex flex-wrap gap-1.5"
         role="group"
@@ -38,23 +162,6 @@
           {{ relLabel(r.label) }} <span class="opacity-60 tabular-nums">{{ r.count }}</span>
         </button>
       </div>
-
-      <label
-        v-if="searchable"
-        class="ba-search"
-      >
-        <span class="sr-only">{{ t('find') }}</span>
-        <input
-          v-model="query"
-          type="search"
-          :placeholder="t('find')"
-        />
-        <span
-          v-if="query.trim().length > 1"
-          class="text-xs opacity-60 whitespace-nowrap"
-          >{{ t('matches', { n: matches.length }) }}</span
-        >
-      </label>
 
       <div class="ml-auto flex flex-wrap gap-1.5 text-xs">
         <button
@@ -249,6 +356,29 @@
             >
           </text>
         </g>
+        <!-- Words of the interactions being pointed at -->
+        <g
+          v-for="w in linkWords"
+          :key="w.id"
+          class="ba-word pointer-events-none"
+        >
+          <rect
+            :x="w.x - w.w / 2"
+            :y="w.y - 9"
+            :width="w.w"
+            height="18"
+            rx="9"
+            :fill="colorOf(w.slot)"
+          />
+          <text
+            :x="w.x"
+            :y="w.y + 0.5"
+            text-anchor="middle"
+            dominant-baseline="middle"
+          >
+            {{ w.text }}
+          </text>
+        </g>
       </svg>
     </div>
 
@@ -374,8 +504,14 @@ const props = defineProps({
   // show the "find a taxon" box
   searchable: { type: Boolean, default: false },
   // name of downloaded files, without extension
-  fileName: { type: String, default: 'hoverfly-associations' }
+  fileName: { type: String, default: 'hoverfly-associations' },
+  // the search can keep taxa ("Add"): the page then draws only their networks
+  pickable: { type: Boolean, default: false },
+  picked: { type: Array, default: () => [] },
+  // the whole network, to find taxa that are not drawn at the moment
+  pool: { type: Object, default: null }
 })
+const emit = defineEmits(['update:picked'])
 
 const t = useT({
   en: {
@@ -410,7 +546,27 @@ const t = useT({
     pngTitle: 'Download as an image (PNG)',
     svgTitle: 'Download as a vector drawing (SVG), for publications',
     csvTitle: 'Download the associations as a table (CSV)',
-    credit: 'Syrphidae of Italy (SoI) · {url} · {date}'
+    credit: 'Syrphidae of Italy (SoI) · {url} · {date}',
+    linksLabel: 'Links:',
+    compare: 'Compare two hoverflies',
+    hoverflyA: 'Hoverfly A',
+    hoverflyB: 'Hoverfly B',
+    typeHoverfly: 'Type a hoverfly…',
+    swap: 'Swap A and B',
+    inCommon: 'In common',
+    nothingInCommon: 'No plants, prey or enemies in common.',
+    headFlowers: 'Flowers visited',
+    headHost: 'Host plants',
+    kindPlants: 'Plants',
+    kindPrey: 'Prey',
+    kindPreyMix: 'Prey and insects on these plants',
+    findPick: 'Find a taxon, Enter to show it…',
+    findMore: 'Add another taxon…',
+    add: '+ Show only',
+    addTitle: 'Draw only the network of the taxa found (Enter)',
+    showingOnly: 'Showing only:',
+    removeTitle: 'Remove',
+    showAll: 'Show everything'
   },
   it: {
     level0: 'Sirfidi',
@@ -444,7 +600,27 @@ const t = useT({
     pngTitle: 'Scarica come immagine (PNG)',
     svgTitle: 'Scarica come disegno vettoriale (SVG), per pubblicazioni',
     csvTitle: 'Scarica le associazioni come tabella (CSV)',
-    credit: 'Syrphidae of Italy (SoI) · {url} · {date}'
+    credit: 'Syrphidae of Italy (SoI) · {url} · {date}',
+    linksLabel: 'Legami:',
+    compare: 'Confronta due sirfidi',
+    hoverflyA: 'Sirfide A',
+    hoverflyB: 'Sirfide B',
+    typeHoverfly: 'Scrivi un sirfide…',
+    swap: 'Scambia A e B',
+    inCommon: 'In comune',
+    nothingInCommon: 'Nessuna pianta, preda o nemico in comune.',
+    headFlowers: 'Fiori visitati',
+    headHost: 'Piante ospiti',
+    kindPlants: 'Piante',
+    kindPrey: 'Prede',
+    kindPreyMix: 'Prede e insetti su queste piante',
+    findPick: 'Cerca un taxon, Invio per mostrarlo…',
+    findMore: 'Aggiungi un altro taxon…',
+    add: '+ Mostra solo',
+    addTitle: 'Disegna solo la rete dei taxa trovati (Invio)',
+    showingOnly: 'Mostra solo:',
+    removeTitle: 'Rimuovi',
+    showAll: 'Mostra tutto'
   }
 })
 const relLabel = (label) => relationshipLabel(label, isIt.value)
@@ -470,7 +646,9 @@ const records = (n) => t(n === 1 ? 'record' : 'records', { n })
 // " (larva)" after a name or relationship, when the association records a life stage
 const stageText = (list) => (list?.length ? ` (${list.map((x) => x.toLowerCase()).join(', ')})` : '')
 const colTitle = (level, col) =>
-  col?.nodes?.length && Math.abs(level) === 2 && col.nodes.every((n) => n.co || n.members?.every((m) => m.co))
+  props.graph.byKind && level < 0
+    ? t(level === -2 ? 'kindPlants' : col?.nodes?.some((n) => !n.group) ? 'kindPreyMix' : 'kindPrey')
+    : col?.nodes?.length && Math.abs(level) === 2 && col.nodes.every((n) => n.co || n.members?.every((m) => m.co))
     ? t(`co${level}`)
     : t(`level${Math.max(-2, Math.min(2, level))}`)
 // "Sources: [2] De Buck, 1990; [4] Sommaggio, Burgio & Guerrieri, 2014"
@@ -493,8 +671,8 @@ const pinnedRef = computed({
 })
 const query = ref('')
 
-const ROW = 22
-const HEAD = 26
+const ROW = 25
+const HEAD = 30
 const TOP = 34
 const GAP_FOCAL = 90 // room for the links next to the hoverflies
 const GAP_OUTER = 50 // room for links between outer columns
@@ -620,7 +798,7 @@ const textW = (key, text, px = 6.5) => measured.value.get(key) ?? Math.ceil(Stri
 const labelOf = (n) => (n.isFamily ? `${n.name} (${n.members.length})` : n.name)
 const nameW = (n, inline = false) =>
   measured.value.get(n.id) ??
-  Math.ceil(labelOf(n).length * (n.level === 0 ? 7.3 : 6.5) + (inline && n.family && !n.isFamily ? (n.family.length + 3) * 6 : 0))
+  Math.ceil(labelOf(n).length * (n.level === 0 ? 7.8 : 7) + (inline && n.family && !n.isFamily ? (n.family.length + 3) * 6.4 : 0))
 const famW = (f) => textW(`fam:${f}`, f, 6)
 
 // ---- Layout -----------------------------------------------------------------------
@@ -734,12 +912,15 @@ const layout = computed(() => {
     const stage = Math.abs(col.level) === 1 ? stageOf(col, group) : ''
     headers.push({
       id: `${col.level}-${group}`,
-      text: `${relLabel(group)} (${count})${stage ? ` · ${stage}` : ''}`,
+      text: `${plantHead(col, group) || relLabel(group)} (${count})${stage ? ` · ${stage}` : ''}`,
       x: side === 'left' ? x + 10 : x - 10,
       y: y + 6,
       anchor: side === 'left' ? 'end' : 'start'
     })
   }
+  // in the plants column: "Flowers visited", "Host plants"
+  const plantHead = (col, group) =>
+    props.graph.byKind && col.level === -2 ? { 1: t('headFlowers'), 2: t('headHost') }[slotForGroup(group)] : null
   const bary = (node) => {
     const ys = neighbours(node.id)
       .map((id) => placed.get(id)?.y)
@@ -818,16 +999,34 @@ const layout = computed(() => {
   outer.sort((a, b) => Math.abs(a.c.level) - Math.abs(b.c.level))
   for (const { c, i } of outer) {
     const side = sideOf(c.level)
+    // a section per relationship (e.g. flowers visited, host plants), each name level with its partners
     const order = c.nodes
       .map((node) => ({ node, b: bary(node) }))
-      .sort((a, b) => a.b - b.b || a.node.name.localeCompare(b.node.name))
+      .sort(
+        (a, b) =>
+          relRank(a.node.group || '') - relRank(b.node.group || '') ||
+          (a.node.group || '').localeCompare(b.node.group || '') ||
+          a.b - b.b ||
+          a.node.name.localeCompare(b.node.name)
+      )
+    const withHeads = props.graph.byKind && c.level < 0 && c.nodes.some((nd) => nd.group)
     let y = TOP - ROW
+    let group
     for (const { node, b } of order) {
-      y = Math.max(y + ROW, Number.isFinite(b) ? b : y + ROW, TOP)
+      let next = y + ROW
+      if (withHeads && node.group !== group) {
+        group = node.group
+        if (group) next = y + ROW + (y > TOP ? 10 : 0) + HEAD
+      }
+      y = Math.max(next, Number.isFinite(b) ? b : next, TOP)
+      if (withHeads && group && !headers.some((h) => h.id === `${c.level}-${group}`)) heading(c, xs[i], side, group, y - HEAD)
       placed.set(node.id, place(node, xs[i], y, side))
     }
     bottom = Math.max(bottom, y + ROW)
-    const firstY = Math.min(...c.nodes.map((nd) => placed.get(nd.id).y))
+    const firstY = Math.min(
+      ...c.nodes.map((nd) => placed.get(nd.id).y),
+      ...headers.filter((h) => h.id.startsWith(`${c.level}-`)).map((h) => h.y)
+    )
     const title = titles.find((tt) => tt.level === c.level)
     if (title) title.y = Math.max(14, firstY - 24)
   }
@@ -898,11 +1097,21 @@ const layout = computed(() => {
       return {
         ...l,
         id: `l${i}`,
+        mx,
+        my: (a.y + b.y) / 2,
+        // the resource is left of its consumer: the words then point left
+        resLeft: b.x < a.x,
         width: Math.min(5, 1.5 + Math.log2(l.count)),
         d: `M${bx},${b.y} C${mx},${b.y} ${mx},${a.y} ${ax},${a.y}`
       }
     })
     .filter(Boolean)
+
+  // keep the column titles inside the drawing (uppercase, letter-spaced: ~8px a letter)
+  titles.forEach((tt) => {
+    const w = tt.text.length * 8
+    if (tt.anchor === 'end') tt.x = Math.max(tt.x, w + 4)
+  })
 
   return { nodes: [...placed.values()], headers, titles, links, families, height: bottom + 8, needed }
 })
@@ -938,6 +1147,81 @@ const matches = computed(() => {
   )
 })
 const matchSet = computed(() => new Set(matches.value.map((n) => n.id)))
+
+// keep the taxa found (plain names, no family groups) as chips
+const poolMatches = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  if (q.length < 2) return []
+  const out = new Map()
+  ;(props.pool || props.graph).columns.forEach((c) =>
+    c.nodes.forEach((n) => {
+      if (n.name.toLowerCase().includes(q) && !out.has(n.key)) out.set(n.key, n)
+    })
+  )
+  return [...out.values()]
+})
+function addPicks() {
+  const found = [...poolMatches.value]
+  matches.value.forEach((n) => (n.isFamily ? n.members : [n]).forEach((m) => found.push(m)))
+  const q = query.value.trim().toLowerCase()
+  if (!found.length) return
+  const list = [...props.picked]
+  found
+    .filter((m) => m.name.toLowerCase().includes(q))
+    .forEach((m) => {
+      const key = m.key || m.name.toLowerCase()
+      if (!list.some((p) => p.key === key)) list.push({ key, name: m.name, italic: !!m.italic })
+    })
+  query.value = ''
+  emit('update:picked', list)
+}
+// ---- Compare two hoverflies (A ⇄ B): draws only their two networks --------------
+const comparing = ref(false)
+const cmpA = ref('')
+const cmpB = ref('')
+const swapAB = () => ([cmpA.value, cmpB.value] = [cmpB.value, cmpA.value])
+const hoverflyNames = computed(() => {
+  const out = new Map()
+  ;(props.pool || props.graph).columns
+    .filter((c) => c.level === 0)
+    .forEach((c) => c.nodes.forEach((n) => !out.has(n.key) && out.set(n.key, { key: n.key, name: n.name, italic: !!n.italic })))
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name))
+})
+const hoverflyOf = (text) => hoverflyNames.value.find((h) => h.name.toLowerCase() === String(text).trim().toLowerCase())
+const comparePair = computed(() => {
+  const a = hoverflyOf(cmpA.value)
+  const b = hoverflyOf(cmpB.value)
+  return a && b && a.key !== b.key ? [a, b] : null
+})
+watch(comparePair, (pair, old) => {
+  if (pair && (!old || pair.map((p) => p.key).join() !== old.map((p) => p.key).join())) emit('update:picked', pair)
+})
+// plants, prey and enemies linked to both hoverflies
+const shared = computed(() => {
+  const pair = comparePair.value
+  if (!pair) return null
+  const focal = new Map()
+  props.graph.columns.forEach((c) => c.nodes.forEach((n) => c.level === 0 && focal.set(n.id, n.key)))
+  const by = new Map()
+  props.graph.links.forEach((l) => {
+    const [f, o] = focal.has(l.from) ? [l.from, l.to] : focal.has(l.to) ? [l.to, l.from] : []
+    if (!f || focal.has(o)) return
+    if (!by.has(o)) by.set(o, new Set())
+    by.get(o).add(focal.get(f))
+  })
+  const nodes = new Map(props.graph.columns.flatMap((c) => c.nodes.map((n) => [n.id, n])))
+  return [...by.entries()]
+    .filter(([, set]) => pair.every((p) => set.has(p.key)))
+    .map(([id]) => nodes.get(id))
+    .filter(Boolean)
+    .sort((a, b) => a.name.localeCompare(b.name))
+})
+
+const removePick = (key) =>
+  emit(
+    'update:picked',
+    props.picked.filter((p) => p.key !== key)
+  )
 // From a name, follow links away from it in one direction at a time
 // (plant → aphid → hoverfly → parasitoid), so the chain stays a chain.
 const chainLinks = computed(() => {
@@ -1001,6 +1285,20 @@ const activeNodes = computed(() => {
     }
   })
   return s
+})
+// Pointing at a name or a line writes its interactions on the lines ("← visits the flowers of")
+const linkWords = computed(() => {
+  const h = hover.value
+  if (!h || (h.type !== 'node' && h.type !== 'link')) return []
+  const ids = activeLinks.value
+  if (!ids) return []
+  const list = layout.value.links.filter((l) => ids.has(l.id))
+  if (list.length > 14) return []
+  return list.map((l) => {
+    const words = verb(l, false).toLowerCase()
+    const text = l.resLeft ? `← ${words}` : `${words} →`
+    return { id: l.id, x: l.mx, y: l.my, slot: l.slot, text, w: Math.ceil(text.length * 6.1) + 16 }
+  })
 })
 const dimLink = (l) => activeLinks.value && !activeLinks.value.has(l.id)
 const dimNode = (n) => activeNodes.value && !activeNodes.value.has(n.id)
@@ -1301,19 +1599,19 @@ html.dark .ba-graph {
 
 <style scoped>
 .ba-coltitle {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  fill: rgba(var(--color-base-content), 0.55);
-}
-.ba-section {
   font-size: 11.5px;
   font-weight: 700;
-  fill: rgba(var(--color-base-content), 0.8);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  fill: rgba(var(--color-base-content), 0.7);
+}
+.ba-section {
+  font-size: 12.5px;
+  font-weight: 700;
+  fill: rgb(var(--color-base-content));
 }
 .ba-label {
-  font-size: 12px;
+  font-size: 13px;
   fill: rgb(var(--color-base-content));
   paint-order: stroke;
   stroke: rgb(var(--color-base-foreground));
@@ -1322,7 +1620,7 @@ html.dark .ba-graph {
 }
 .ba-focal {
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
 }
 .ba-famnode {
   font-weight: 600;
@@ -1333,15 +1631,15 @@ html.dark .ba-graph {
   text-decoration-thickness: 2px;
 }
 .ba-famlabel {
-  font-size: 10.5px;
-  fill: rgba(var(--color-base-content), 0.55);
+  font-size: 11px;
+  fill: rgba(var(--color-base-content), 0.68);
 }
 .ba-subfam {
   fill: rgba(var(--color-base-content), 0.75);
   font-weight: 600;
 }
 .ba-famsmall {
-  font-size: 9.5px;
+  font-size: 10px;
 }
 .ba-bracket {
   stroke: rgba(var(--color-base-content), 0.25);
@@ -1349,6 +1647,11 @@ html.dark .ba-graph {
 }
 .ba-fam.cursor-pointer:hover .ba-famlabel {
   text-decoration: underline;
+}
+.ba-word text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: #fff;
 }
 .ba-node:hover .ba-label {
   text-decoration: underline;
@@ -1370,17 +1673,28 @@ html.dark .ba-graph {
   opacity: 0.45;
   text-decoration: line-through;
 }
+.ba-findbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.9rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: rgba(var(--color-base-content), 0.035);
+}
 .ba-search {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
 }
 .ba-search input {
-  width: 13rem;
+  width: 19rem;
+  max-width: 70vw;
   border-radius: 999px;
   border: 0;
-  padding: 0.3rem 0.8rem;
-  font-size: 12.5px;
+  padding: 0.45rem 1rem;
+  font-size: 14px;
   background: rgba(var(--color-base-content), 0.04);
   color: rgb(var(--color-base-content));
   box-shadow: inset 0 0 0 1px rgba(var(--color-base-border), 0.9);
@@ -1388,6 +1702,91 @@ html.dark .ba-graph {
 .ba-search input:focus {
   outline: none;
   box-shadow: inset 0 0 0 2px rgb(var(--color-primary));
+}
+.ba-add,
+.ba-pick-clear {
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: inset 0 0 0 1px rgba(var(--color-base-border), 0.9);
+}
+.ba-add:hover,
+.ba-pick-clear:hover {
+  background: rgba(var(--color-base-content), 0.06);
+}
+.ba-add.on {
+  background: rgb(var(--color-base-content));
+  color: rgb(var(--color-base-foreground));
+  box-shadow: none;
+}
+.ba-compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.75rem;
+  margin: -0.4rem 0 0.9rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px rgba(var(--color-base-border), 0.9);
+}
+.ba-cmp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.ba-cmp-field > span {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.ba-cmp-field input {
+  width: 15rem;
+  max-width: 70vw;
+  border-radius: 999px;
+  border: 0;
+  padding: 0.4rem 0.9rem;
+  font-size: 14px;
+  font-style: italic;
+  background: rgb(var(--color-base-foreground));
+  color: rgb(var(--color-base-content));
+  box-shadow: inset 0 0 0 1px rgba(var(--color-base-border), 0.9);
+}
+.ba-cmp-field input::placeholder {
+  font-style: normal;
+}
+.ba-cmp-field input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgb(var(--color-primary));
+}
+.ba-swap {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 999px;
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px rgba(var(--color-base-border), 0.9);
+}
+.ba-swap:hover {
+  background: rgba(var(--color-base-content), 0.06);
+}
+.ba-shared {
+  flex-basis: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.ba-pick {
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 12px;
+  background: rgb(var(--color-base-content));
+  color: rgb(var(--color-base-foreground));
+}
+.ba-pick:hover {
+  opacity: 0.85;
 }
 .ba-dl {
   border-radius: 6px;

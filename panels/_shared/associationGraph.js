@@ -213,9 +213,40 @@ export async function buildGraph(associations, { focalOtuId = null } = {}) {
     level.set(own ? (own.consumerOtu === focalOtuId ? own.consumer.key : own.resource.key) : edges[0].consumer.key, 0)
   }
 
-  // Walk outwards: resource = consumer − 1. A name keeps the level closest to 0.
+  // Columns by kind of organism, so a column title is always true and a taxon is drawn once:
+  //   plants (−2) · prey and other insects on the plants (−1) · hoverflies (0) · enemies (+1) · their enemies (+2)
+  // Plants are the objects of Flower visitation / Phytophagous on; prey are what hoverflies prey on;
+  // enemies attack hoverflies. Anything else falls back to the walk below.
   const placed = [] // { edge, cLevel, rLevel }
   const done = new Set()
+  if (hasFocal) {
+    const kind = new Map()
+    const setK = (k, l) => !kind.has(k) && kind.set(k, l)
+    edges.forEach((e) => {
+      if (e.consumerIsFocal) setK(e.consumer.key, 0)
+      if (e.resourceIsFocal) setK(e.resource.key, 0)
+    })
+    const onPlant = (e) => [1, 2].includes(slotOf(e.relationship))
+    edges.forEach((e) => onPlant(e) && !e.resourceIsFocal && setK(e.resource.key, -2))
+    edges.forEach((e) => e.consumerIsFocal && !onPlant(e) && setK(e.resource.key, -1))
+    edges.forEach((e) => onPlant(e) && !e.consumerIsFocal && setK(e.consumer.key, -1))
+    edges.forEach((e) => e.resourceIsFocal && setK(e.consumer.key, 1))
+    edges.forEach((e) => {
+      if (kind.get(e.resource.key) === 1) setK(e.consumer.key, 2)
+      if (kind.get(e.consumer.key) === 1) setK(e.resource.key, 2)
+    })
+    edges.forEach((e) => {
+      const cl = kind.get(e.consumer.key)
+      const rl = kind.get(e.resource.key)
+      if (cl === undefined || rl === undefined || cl === rl) return
+      level.set(e.consumer.key, level.get(e.consumer.key) ?? cl)
+      level.set(e.resource.key, level.get(e.resource.key) ?? rl)
+      placed.push({ edge: e, cLevel: cl, rLevel: rl, co: false })
+      done.add(e.id)
+    })
+  }
+
+  // Walk outwards: resource = consumer − 1. A name keeps the level closest to 0.
   for (let pass = 0; pass < 6; pass++) {
     let changed = false
     for (const e of edges) {
@@ -248,6 +279,39 @@ export async function buildGraph(associations, { focalOtuId = null } = {}) {
     }
     if (!changed) break
   }
+
+  // A taxon reached at two levels on the same side (e.g. a rose visited by a hoverfly, level −1,
+  // and host plant of an aphid the hoverflies eat, level −2) is drawn once, in the outer column,
+  // with both links reaching it — unless that would join two names in the same column.
+  const levelsOf = new Map()
+  placed.forEach((p) => {
+    ;[
+      [p.edge.consumer.key, p.cLevel],
+      [p.edge.resource.key, p.rLevel]
+    ].forEach(([k, l]) => {
+      if (!levelsOf.has(k)) levelsOf.set(k, new Set())
+      levelsOf.get(k).add(l)
+    })
+  })
+  levelsOf.forEach((set, k) => {
+    ;[-1, 1].forEach((side) => {
+      const same = [...set].filter((l) => Math.sign(l) === side)
+      if (same.length < 2) return
+      const target = side < 0 ? Math.min(...same) : Math.max(...same)
+      const mine = placed.filter((p) => p.edge.consumer.key === k || p.edge.resource.key === k)
+      const clash = mine.some((p) => {
+        const isC = p.edge.consumer.key === k
+        const own = isC ? p.cLevel : p.rLevel
+        const other = isC ? p.rLevel : p.cLevel
+        return Math.sign(own) === side && other === target
+      })
+      if (clash) return
+      mine.forEach((p) => {
+        if (p.edge.consumer.key === k && Math.sign(p.cLevel) === side) p.cLevel = target
+        if (p.edge.resource.key === k && Math.sign(p.rLevel) === side) p.rLevel = target
+      })
+    })
+  })
 
   // Nodes per (level, name); links aggregated per pair + relationship
   const nodes = new Map()
@@ -324,6 +388,7 @@ export async function buildGraph(associations, { focalOtuId = null } = {}) {
       .map(([label, count]) => ({ label, count, slot: slotOf(label) }))
       .sort((a, b) => (a.slot || 9) - (b.slot || 9) || b.count - a.count),
     total: placed.length,
+    byKind: hasFocal,
     sources
   }
 }

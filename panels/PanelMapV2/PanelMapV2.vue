@@ -112,6 +112,14 @@
       <span>{{ t('loadingDetail') }}</span>
     </div>
 
+    <!-- A synonym's page: the map starts with the records filed under this name only -->
+    <p
+      v-if="isSynonymPage && store.distribution.otuIds.length"
+      class="map-syn-note px-3 pt-2"
+    >
+      {{ ownCount ? (store.distribution.filterOtuId ? t(ownCount === 1 ? 'synOwn1' : 'synOwn', { n: ownCount }) : t('synAll')) : t('synNone') }}
+    </p>
+
     <!-- Records filed under the valid name or one of its synonyms -->
     <div
       v-if="nameOptions.length > 1"
@@ -268,6 +276,10 @@ const t = useT({
   en: {
     title: 'Distribution', reference: 'Reference', search: 'Search', full: 'Full screen', exitFull: 'Exit full screen',
     loadingDetail: 'Showing the summary map; loading the detailed records…', all: 'All', invalid: 'invalid',
+    synOwn1: 'Only the record filed under this name. Choose “All” to see every record of the valid species.',
+    synOwn: 'Only the {n} records filed under this name. Choose “All” to see every record of the valid species.',
+    synAll: 'Every record of the valid species, under any name.',
+    synNone: 'No records are filed under this name: the map shows every record of the valid species.',
     checkOne: 'Check this record: far from every other record', checkN: 'Check these {n} records: far from every other record',
     kmAway: '{n} km away', source: 'Source', allSources: 'All sources ({n})', region1: '1 region', regionN: '{n} regions',
     show: 'Show on the map', hide: 'Hide from the map', zoomType: 'Zoom to the primary type',
@@ -280,6 +292,10 @@ const t = useT({
   it: {
     title: 'Distribuzione', reference: 'Riferimento', search: 'Cerca', full: 'Schermo intero', exitFull: 'Esci dallo schermo intero',
     loadingDetail: 'Mappa riassuntiva; caricamento dei record dettagliati…', all: 'Tutti', invalid: 'non valido',
+    synOwn1: 'Solo il record registrato sotto questo nome. Scegli “Tutti” per vedere tutti i record della specie valida.',
+    synOwn: 'Solo i {n} record registrati sotto questo nome. Scegli “Tutti” per vedere tutti i record della specie valida.',
+    synAll: 'Tutti i record della specie valida, sotto qualsiasi nome.',
+    synNone: 'Nessun record è registrato sotto questo nome: la mappa mostra tutti i record della specie valida.',
     checkOne: 'Controlla questo record: lontano da tutti gli altri', checkN: 'Controlla questi {n} record: lontani da tutti gli altri',
     kmAway: 'a {n} km', source: 'Fonte', allSources: 'Tutte le fonti ({n})', region1: '1 regione', regionN: '{n} regioni',
     show: 'Mostra sulla mappa', hide: 'Nascondi dalla mappa', zoomType: 'Zoom sul tipo primario',
@@ -348,10 +364,19 @@ const { popupItem, geojsonOptions } = useGeojsonOptions({ popupElement })
 
 // Names behind the records, for the filter chips (only when there is more than one)
 const nameOptions = ref([])
+// On the page of an invalid name (synonym, misspelling…) the map starts with the records
+// filed under that name only; "All" shows every record of the valid species.
+const isSynonymPage = computed(() => props.taxon?.is_valid === false)
+const ownCount = computed(() => countFor(props.otuId))
+let autoFiltered = false
 watch(
   () => store.distribution.otuIds,
   async (ids) => {
     nameOptions.value = ids?.length > 1 ? await otuNames(ids) : []
+    if (isSynonymPage.value && !autoFiltered && ids?.some((id) => Number(id) === Number(props.otuId))) {
+      autoFiltered = true
+      store.setFilterOtu(Number(props.otuId))
+    }
   }
 )
 // ── Editor mode: ?editor=1 (remembered in this browser), ?editor=0 to leave ──
@@ -669,6 +694,11 @@ onBeforeUnmount(() => {
 .map-names {
   border-top: 1px dashed var(--soi-rule);
   column-gap: 1.1rem !important;
+}
+.map-syn-note {
+  font-size: 0.78rem;
+  color: var(--soi-ink-soft);
+  line-height: 1.45;
 }
 .map-chip {
   display: inline-flex;

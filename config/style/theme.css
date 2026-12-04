@@ -207,9 +207,16 @@ body {
   background: var(--soi-card);
   border: 1.5px solid var(--soi-ink);
   border-radius: 999px;
-  padding: 0.35rem 0.4rem 0.35rem 1.1rem;
+  padding: 0.35rem 1.1rem 0.35rem 1.1rem;
+}
+/* the field stays inside the pill, with the same margin on both sides */
+.soi-search .tp-autocomplete {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto !important;
 }
 .soi-search input {
+  width: 100%;
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
@@ -219,6 +226,21 @@ body {
 }
 .soi-search ul {
   z-index: 60 !important;
+}
+/* The pill itself shows focus (a soft yellow ring around its rounded border); the input
+   inside keeps no ring of its own, which was square and spilled past the pill on the right */
+.soi-search {
+  transition: box-shadow 0.15s ease;
+}
+.soi-search:focus-within {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--soi-yellow) 40%, transparent);
+}
+.soi-search input:focus,
+.soi-search input:focus-visible,
+.soi-search input[type='text'].border-base-border:focus,
+.soi-search .tp-autocomplete__input:focus {
+  box-shadow: none !important;
+  border-color: transparent !important;
 }
 
 /* Loading shimmer for numbers */

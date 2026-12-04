@@ -49,6 +49,10 @@
                     {{ menuLabel(item.label) }}
                   </RouterLink>
                 </div>
+                <ReleaseLine
+                  v-if="item.release_line"
+                  @navigate="isMenuVisible = false"
+                />
               </div>
             </div>
             <RouterLink
@@ -87,6 +91,7 @@
 import { ref } from 'vue'
 import SwitchTheme from '../SwitchTheme.vue'
 import LangSwitch from '../Layout/LangSwitch.vue'
+import ReleaseLine from './ReleaseLine.vue'
 import { menuLabel } from '@/utils/soiLang.js'
 
 const { header_links } = __APP_ENV__

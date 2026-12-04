@@ -2,20 +2,20 @@
   header_logo_url: /images/Syrphidae.png
   header_logo_text: Syrphidae of Italy (SoI)
   header_links:
-    - label: Home
-      link: /
-
     - label: Genera
       link: /taxa
 
-    - label: Atlas
-      link: /atlas
-
-    - label: Interactions
-      link: /interactions
-
-    - label: Keys
-      link: /keys
+    - label: Explore
+      submenu:
+        - label: Atlas
+          link: /atlas
+          description: Maps of every record in Italy
+        - label: Keys
+          link: /keys
+          description: Identify genera and species
+        - label: Interactions
+          link: /interactions
+          description: Flowers, prey and enemies of hoverflies
 
     - label: Bibliography
       link: /bibliography
@@ -23,21 +23,26 @@
     - label: Data
       link: /data
 
-    - label: Latest
+    - label: What's new
       submenu:
+        - label: News
+          link: /news
+          description: Publications, events and news
         - label: Names added
           link: /newtaxa
+          description: The latest names in the catalogue
         - label: References added
           link: /newreferences
-        - label: Releases
-          link: /releases
-
-    - label: News
-      link: /news
+          description: The latest literature added
 
     - label: About
       submenu:
         - label: About SoI
           link: /about
+          description: The project and the people behind it
         - label: Help wanted
           link: /help-wanted
+          description: How you can contribute
+
+    - label: Releases
+      link: /releases

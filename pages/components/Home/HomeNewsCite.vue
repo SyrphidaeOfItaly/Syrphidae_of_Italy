@@ -34,6 +34,10 @@
                 </div>
               </div>
               <div class="min-w-0">
+                <NewsLabel
+                  :kind="n.kind"
+                  class="mb-1"
+                />
                 <h3 class="soi-serif text-lg font-semibold leading-snug group-hover:underline underline-offset-4">
                   {{ n.title }}
                 </h3>
@@ -117,6 +121,8 @@ const t = useT({
 })
 import VGbifCitationWidget from '../GbifCitation/components/VGbifCitationWidget.vue'
 import GbifOpenData from '../Gbif/GbifOpenData.vue'
+import NewsLabel from '@/modules/news/components/NewsLabel.vue'
+import { parseNewsBody } from '@/modules/news/adapters/makeNews.js'
 import { GBIF, datasetCitation, useGbif } from '../Gbif/useGbif.js'
 
 const { project_citation, project_authors, project_url } = __APP_ENV__
@@ -135,19 +141,17 @@ const citation = `${authors}${year ? ` (${year})` : ''}. ${project_citation || '
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-function stripHtml(html = '') {
-  return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
 onMounted(async () => {
   try {
     const { data } = await makeAPIRequest.get('/news', { params: { per: 3 } })
     news.value = (Array.isArray(data) ? data : []).slice(0, 3).map((n) => {
       const d = new Date(n.display_start || n.created_at)
+      const p = parseNewsBody(n.body_html || '')
       return {
         id: n.id,
         title: n.title,
-        excerpt: stripHtml(n.body_html || n.body || '').slice(0, 180),
+        kind: p.kind,
+        excerpt: p.excerpt.slice(0, 180),
         day: d.getDate(),
         month: MONTHS[d.getMonth()],
         year: d.getFullYear()

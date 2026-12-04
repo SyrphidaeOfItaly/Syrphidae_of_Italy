@@ -65,7 +65,17 @@ const MENU_IT = {
   News: 'Notizie',
   About: 'Progetto',
   'About SoI': 'Chi siamo',
-  Releases: 'Versioni'
+  Releases: 'Versioni',
+  Explore: 'Esplora',
+  "What's new": 'Novità',
+  'Maps of every record in Italy': 'Mappe di tutti i record in Italia',
+  'Identify genera and species': 'Identifica generi e specie',
+  'Flowers, prey and enemies of hoverflies': 'Fiori, prede e nemici dei sirfidi',
+  'Publications, events and news': 'Pubblicazioni, eventi e notizie',
+  'The latest names in the catalogue': 'Gli ultimi nomi nel catalogo',
+  'The latest literature added': 'L’ultima letteratura aggiunta',
+  'The project and the people behind it': 'Il progetto e le persone dietro',
+  'How you can contribute': 'Come puoi contribuire'
 }
 
 export function menuLabel(label) {

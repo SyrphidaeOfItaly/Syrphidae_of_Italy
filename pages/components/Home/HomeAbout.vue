@@ -2,7 +2,13 @@
   <section class="soi-about border-y soi-rule">
     <div class="container mx-auto px-4 py-14 sm:py-20 grid lg:grid-cols-12 gap-10 lg:gap-16 items-center">
       <div class="lg:col-span-5 order-2 lg:order-1">
-        <div class="soi-about-disc mx-auto">
+        <button
+          type="button"
+          class="soi-about-disc mx-auto block"
+          :title="t('enlarge')"
+          :aria-label="t('enlarge')"
+          @click="zoom = true"
+        >
           <img
             src="/images/Syrphidae.png"
             :alt="t('mapAlt')"
@@ -10,7 +16,36 @@
             width="1536"
             height="1024"
           />
-        </div>
+          <span class="soi-about-zoom">{{ t('logo') }} ⤢</span>
+        </button>
+
+        <!-- enlarged logo -->
+        <Teleport to="body">
+          <div
+            v-if="zoom"
+            class="soi-lightbox"
+            role="dialog"
+            aria-modal="true"
+            :aria-label="t('logo')"
+            @click="zoom = false"
+          >
+            <figure @click.stop>
+              <img
+                src="/images/Syrphidae.png"
+                :alt="t('mapAlt')"
+              />
+              <figcaption>{{ t('logo') }}</figcaption>
+            </figure>
+            <button
+              type="button"
+              class="soi-lightbox-close"
+              :aria-label="t('close')"
+              @click="zoom = false"
+            >
+              ×
+            </button>
+          </div>
+        </Teleport>
       </div>
 
       <div class="lg:col-span-7 order-1 lg:order-2">
@@ -59,12 +94,20 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useT } from '@/utils/soiLang.js'
+
+const zoom = ref(false)
+const onKey = (e) => e.key === 'Escape' && (zoom.value = false)
+onMounted(() => document.addEventListener('keydown', onKey))
+onBeforeUnmount(() => document.removeEventListener('keydown', onKey))
 
 const t = useT({
   en: {
     mapAlt: 'Drawing of a hoverfly, dorsal view — the SoI emblem',
+    logo: 'Syrphidae of Italy logo',
+    enlarge: 'Enlarge the Syrphidae of Italy logo',
+    close: 'Close',
     eyebrow: 'The project',
     title: 'Why a catalogue of Italian hoverflies?',
     p1: 'Italy spans Alpine, continental and Mediterranean climates and is one of Europe’s richest countries for hoverflies — yet records are scattered across more than two centuries of literature and dozens of collections. SoI brings them together in',
@@ -80,6 +123,9 @@ const t = useT({
   },
   it: {
     mapAlt: 'Disegno di un sirfide in vista dorsale — l’emblema di SoI',
+    logo: 'Logo di Syrphidae of Italy',
+    enlarge: 'Ingrandisci il logo di Syrphidae of Italy',
+    close: 'Chiudi',
     eyebrow: 'Il progetto',
     title: 'Perché un catalogo dei sirfidi italiani?',
     p1: 'L’Italia comprende climi alpini, continentali e mediterranei ed è uno dei Paesi europei più ricchi di sirfidi — ma i dati sono dispersi in oltre due secoli di letteratura e in decine di collezioni. SoI li riunisce in',
@@ -103,6 +149,67 @@ const roles = computed(() => [
 </script>
 
 <style scoped>
+.soi-about-disc {
+  cursor: zoom-in;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+.soi-about-zoom {
+  display: block;
+  margin-top: 0.4rem;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--soi-ink-soft);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.soi-about-disc:hover .soi-about-zoom,
+.soi-about-disc:focus-visible .soi-about-zoom {
+  opacity: 1;
+}
+.soi-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background: rgba(20, 22, 16, 0.82);
+  cursor: zoom-out;
+}
+.soi-lightbox figure {
+  margin: 0;
+  max-width: min(92vw, 1100px);
+  cursor: default;
+  text-align: center;
+}
+.soi-lightbox img {
+  max-width: 100%;
+  max-height: 80vh;
+  margin: 0 auto;
+  border-radius: 12px;
+  background: var(--soi-paper);
+  padding: 1.5rem;
+}
+.soi-lightbox figcaption {
+  margin-top: 0.8rem;
+  color: #fff;
+  font-family: var(--soi-serif, Georgia, serif);
+  font-size: 1.15rem;
+}
+.soi-lightbox-close {
+  position: absolute;
+  top: 1rem;
+  right: 1.25rem;
+  font-size: 2rem;
+  line-height: 1;
+  color: #fff;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
 .soi-about {
   background: var(--soi-paper);
 }

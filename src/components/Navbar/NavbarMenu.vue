@@ -17,6 +17,7 @@
             v-else-if="item.submenu"
             :menu="item.submenu"
             :label="menuLabel(item.label)"
+            :release-line="!!item.release_line"
           />
         </div>
       </template>

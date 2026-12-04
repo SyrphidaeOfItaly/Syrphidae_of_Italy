@@ -38,8 +38,11 @@
           <p class="soi-muted text-sm mb-4">{{ t('help') }}</p>
           <ClientOnly>
             <AssociationGraph
-              :graph="graph"
+              v-model:picked="picked"
+              :graph="shown || graph"
+              :pool="graph"
               searchable
+              pickable
               file-name="soi-interactions"
             />
           </ClientOnly>
@@ -62,11 +65,11 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useHead } from '@unhead/vue'
 import AssociationGraph from '~/panels/_shared/AssociationGraph.vue'
 import PlantFamilyChart from './components/Interactions/PlantFamilyChart.vue'
-import { buildGraph, fetchAssociations } from '~/panels/_shared/associationGraph.js'
+import { buildGraph, fetchAssociations, nameParts } from '~/panels/_shared/associationGraph.js'
 import { useT } from '@/utils/soiLang.js'
 
 const t = useT({
@@ -74,7 +77,7 @@ const t = useT({
     eyebrow: 'Interactions',
     title: 'Who hoverflies interact with',
     lede: 'Flowers visited, plants and prey eaten, and the parasitoids and predators that attack Italian hoverflies — every association recorded in SoI.',
-    help: 'Hover a name or a line for details; click a name to open its page. Use the buttons to hide a kind of association, or find a taxon to follow its food chain.',
+    help: 'Hover a name or a line for details; click a name to open its page. Use the buttons to hide a kind of association, or find a taxon to follow its food chain. Press Enter (or “Show only”) to draw just that taxon’s network, and add more taxa to compare them.',
     plantsEyebrow: 'Plants',
     plantsTitle: 'Which plant families hoverflies use',
     plantsText: 'Flowers visited and plants fed on, counted per plant family.',
@@ -89,7 +92,7 @@ const t = useT({
     eyebrow: 'Interazioni',
     title: 'Con chi interagiscono i sirfidi',
     lede: 'Fiori visitati, piante e prede di cui si nutrono, parassitoidi e predatori dei sirfidi italiani — tutte le associazioni registrate in SoI.',
-    help: 'Passa sopra un nome o una linea per i dettagli; clicca un nome per aprire la sua pagina. Usa i pulsanti per nascondere un tipo di associazione, o cerca un taxon per seguirne la catena alimentare.',
+    help: 'Passa sopra un nome o una linea per i dettagli; clicca un nome per aprire la sua pagina. Usa i pulsanti per nascondere un tipo di associazione, o cerca un taxon per seguirne la catena alimentare. Premi Invio (o “Mostra solo”) per disegnare solo la rete di quel taxon, e aggiungi altri taxa per confrontarli.',
     plantsEyebrow: 'Piante',
     plantsTitle: 'Quali famiglie di piante usano i sirfidi',
     plantsText: 'Fiori visitati e piante di cui si nutrono, contati per famiglia di piante.',
@@ -107,6 +110,52 @@ useHead({ title: 'Interactions' })
 const graph = ref(null)
 const isLoading = ref(true)
 const total = ref(0)
+const allRows = ref([])
+// taxa kept from the search: only their networks are drawn
+const picked = ref([])
+const shown = ref(null)
+
+const isFocal = (e) => e?.taxonomy?.family === 'Syrphidae'
+const keyOf = (e) => nameParts(e).plain.toLowerCase()
+
+// The network of the picked taxa: their associations, and one step further
+// (a hoverfly → the rose it visits → the aphid on that rose; an aphid → its plant
+// and the hoverflies eating it). Other hoverflies are not followed further, so the
+// drawing stays about the picked taxa.
+function networkOf(keys) {
+  const depth = new Map(keys.map((k) => [k, 0]))
+  const expand = new Set(keys)
+  const rows = new Set()
+  for (let d = 0; d < 2; d++) {
+    const next = new Set()
+    allRows.value.forEach((a) => {
+      const ends = [a.subject, a.object]
+      if (!ends.some((e) => expand.has(keyOf(e)))) return
+      rows.add(a)
+      ends.forEach((e) => {
+        const k = keyOf(e)
+        if (depth.has(k)) return
+        depth.set(k, d + 1)
+        if (!isFocal(e)) next.add(k)
+      })
+    })
+    expand.clear()
+    next.forEach((k) => expand.add(k))
+  }
+  return allRows.value.filter((a) => rows.has(a))
+}
+
+let build = 0
+watch(picked, async (list) => {
+  const mine = ++build
+  if (!list.length) {
+    shown.value = null
+    return
+  }
+  const rows = networkOf(list.map((p) => p.key))
+  const g = rows.length ? await buildGraph(rows).catch(() => null) : null
+  if (mine === build) shown.value = g
+})
 
 const stats = computed(() => [
   { label: t('associations'), value: total.value },
@@ -122,6 +171,7 @@ const countLevel = (test) =>
 onMounted(async () => {
   try {
     const rows = await fetchAssociations()
+    allRows.value = rows
     total.value = rows.length
     graph.value = rows.length ? await buildGraph(rows) : null
   } catch {
