@@ -5,7 +5,8 @@ TaxonPages layout files of the same name.
 
 | File | |
 |---|---|
-| `LayoutHeader.vue` | Logo, menu (from `config/header.yml`, labels translated by `menuLabel`), EN/IT switch, dark-mode toggle, GitHub link |
+| `LayoutHeader.vue` | Logo, version badge, menu (`../Navbar/`, from `config/header.yml`, labels translated by `menuLabel` — see `../Navbar/README.md`), EN/IT switch, dark-mode toggle, GitHub link |
+| `ReleaseBadge.vue` | "v2026.1" next to the logo: the latest data release (from `src/utils/soiReleases.js`), linking to the Releases page; hidden until the first release exists |
 | `LangSwitch.vue` | EN / IT buttons; the choice is kept in the browser (`setLang` in `src/utils/soiLang.js`) |
 | `SoiMasthead.global.vue` | Page heading used by the custom pages (`eyebrow`, `title`, `lede` or slot); global, no import needed |
 | `LayoutFooter.vue` | Footer (below) |

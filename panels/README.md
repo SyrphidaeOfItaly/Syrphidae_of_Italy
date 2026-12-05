@@ -9,17 +9,20 @@ panels: they hold code used by several panels. Each panel has its own `readme.md
 
 | Tab (address) | Ranks | Panels |
 |---|---|---|
-| **Overview** (`/otus/:id/overview`) | all | `PanelAtAGlance`, gallery, type, nomenclature… / `PanelMapV2`, descendants, `PanelScrutiny`, `PanelKeys`, `PanelEtymology`, `PanelGBIF`, statistics |
+| **Overview** (`/otus/:id/overview`) | all | Left: `PanelAtAGlance`, gallery, type, type specimens, nomenclature, nomenclature references. Right: `PanelMapV2`, descendants and synonyms, `PanelScrutiny`, `PanelKeys`, `PanelEtymology`, `PanelGBIF`, `PanelCatalogueOfLife`, statistics ("Names in the catalogue") |
 | **Biological associations** (`…/associations`) | species | `PanelBiologicalAssociationsTable`, `PanelBiologicalAssociationsGraph` |
 | **Biology** (`…/biology`) | all | `PanelBiology` |
 | **Specimen & Occurrence Records** (`…/specimen_records`) | all | `PanelSpecimenOccurrences` |
 | **Distribution** (`…/asserted_distributions`) | species | `PanelDistribution`, then the map of `PanelAssertedDistributions` (`mapOnly`) |
-| **Field occurrences** | species | `PanelFieldOccurrences` |
+| **Field observations** (`…/field_occurrences`) | species | `PanelFieldOccurrences` |
 | **iNaturalist** | genus, species | `PaneliNaturalist` |
 | **GBIF** | all | `PanelGbifImages`, `PanelGbifMap`, `PanelGbifTypeSpecimens` |
 
-Panels without the "Panel" prefix in the yml (gallery, type, nomenclature, map, descendants,
-statistics) are the stock TaxonPages ones in `src/modules/otus/components/Panel/`.
+Panels without a folder here (gallery, type, type specimens, nomenclature, nomenclature
+references, descendants, statistics) live in `src/modules/otus/components/Panel/`; several of
+them have been changed for SoI (Nomenclature, Nomenclature references, Type specimens,
+Descendants and synonyms, Names in the catalogue) — each has its own `readme.md` there, and
+`SOI.md` lists them.
 Not used at the moment: `PanelBiologicalAssociationsV2`, `PanelSpecimenRecords`,
 `PanelGbifTaxon`.
 
@@ -59,7 +62,21 @@ glance panels, so the pages read the same way:
 
 More in `_shared/readme.md` and in each panel's `readme.md`.
 
-## Recent changes (October 2026)
+## Recent changes (November–December 2026)
+
+- **Biological associations network**: columns by kind of organism (plants, prey,
+  hoverflies, enemies) with each taxon drawn once; the relationship is written on the lines
+  when pointing at a name or a line; on the Interactions page, "show only" chosen taxa and
+  "compare two hoverflies" (`_shared/readme.md`).
+- **Catalogue of Life** card on the Overview: how COL treats the name compared with SoI
+  (`PanelCatalogueOfLife/readme.md`).
+- **Names in the catalogue** (statistics): valid names, synonyms and combinations, by rank on
+  higher taxa; **Descendants and synonyms**: synonyms open their own page, Copy all.
+- **Name status** in the words of the ICZN Code in the title of invalid and unavailable
+  names (`src/modules/otus/helpers/README.md`).
+- **Nomenclature**: By name / By date views and Copy all (its `readme.md`).
+
+## Earlier changes (October 2026)
 
 - **Biology** rebuilt from a list of texts into a life-cycle summary: size, flight season and
   altitude charts (literature vs SoI records, with a comparison sentence; altitude ticks list

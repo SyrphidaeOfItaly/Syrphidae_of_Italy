@@ -25,6 +25,8 @@ Overview tab. The nomenclatural history of the taxon, from the TaxonWorks catalo
     folded into one line ("9 names made synonyms"); the act is shown as a pill.
 - **Reference cards**: clicking a citation opens the full reference with a **Copy** button
   (`@/components/Copy/CopyRefButton.vue`).
+- **Copy all** (header): copies the whole nomenclatural history as text, one entry per line in
+  date order — ready to paste as a synonymy list (`@/components/Copy/CopyAllButton.vue`).
 
 ## Invalid names
 

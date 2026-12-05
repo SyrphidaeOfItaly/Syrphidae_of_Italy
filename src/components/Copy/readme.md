@@ -1,8 +1,21 @@
-# CopyRefButton
+# Copy buttons
 
-`<CopyRefButton :reference="html" />`: a small pill button that copies a reference as plain text
-(HTML removed, "[in X]" language notes removed, "Available at" dropped). The clipboard icon turns
-into a check and the label into "Copied" ("Copiato") for about two seconds.
+Not global: import them from `@/components/Copy/…`. Both use `useT` (English/Italian) and
+turn into a check for about two seconds after copying.
 
-Used in the Nomenclature reference cards and in Nomenclature references. Not global: import it
-from `@/components/Copy/CopyRefButton.vue`.
+## CopyRefButton.vue
+
+`<CopyRefButton :reference="html" />` — a small pill that copies **one reference** as plain
+text: HTML removed, "[in X]" language notes removed, "Available at …" dropped. Label "Copy"
+→ "Copied" ("Copia" → "Copiato").
+
+Used in the Nomenclature reference cards and in Nomenclature references.
+
+## CopyAllButton.vue
+
+`<CopyAllButton :items="list" />` — copies **a whole list**, one entry per line (each item
+may be HTML or text; tags are stripped). Label "Copy all" → "{n} copied"; optional `label`
+prop to change the wording.
+
+Used in the headers of Nomenclature, Nomenclature references and Descendants and synonyms
+(there each name is followed by its synonyms, oldest first, as "= Name Author, year").

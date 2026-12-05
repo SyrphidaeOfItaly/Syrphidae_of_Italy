@@ -2,6 +2,21 @@
 
 Not a panel — no `main.js`, so the taxonpages panel loader ignores this directory (same convention as `panels/_gbifShared/`). Holds components shared by multiple panels, imported by relative path.
 
+| File | What | Section |
+|---|---|---|
+| `AssociationGraph.vue` | The biological-associations network (taxon pages and Interactions page) | below |
+| `associationGraph.js` | Loading associations and turning them into the network | below |
+| `associationBus.js` | Shared hover / reference state between the associations table and the network | below |
+| `ontology.js` | Relationships and life stages → Relation Ontology / Uberon terms | below |
+| `assertedDistributionTags.js` | Keywords on asserted distributions | below |
+| `imageCitations.js` | Citations of images | below |
+| `DwcTable.vue` | Full Darwin Core record of a specimen or field observation | below |
+| `ImageLightbox.vue` | The fullscreen image viewer | below |
+| `RecordList.vue` | Short list of SoI records | below |
+| `italyAreas.js`, `ItalyAreaMap.vue` | TaxonWorks area → Italian region; small map of Italy with regions highlighted | below |
+| `otuNames.js`, `specimenRef.js` | Small lookups (OTU names; specimen behind an association) | below |
+| `panel-tokens.css` | `--pp-` colour tokens of the custom panels | below |
+
 ## assertedDistributionTags.js
 
 `fetchAssertedDistributionTags(ids, { signal } = {})` → one batched `GET /tags?tag_object_type=AssertedDistribution&tag_object_id[]=…&per=500`, resolving to `Map<assertedDistributionId, keywordName[]>` (empty Map on error or empty input).
@@ -131,3 +146,90 @@ newest first, 25 at a time. Prop: `records`.
 
 **Depended on by:** `../PanelBiology` (records at an altitude tick), `../PanelDistribution`
 (records of a region). The Data page (`pages/data.vue`) opens `DwcTable` directly.
+
+## AssociationGraph.vue
+
+The network drawing of biological associations: one column per kind of organism, hoverflies
+in the middle — plants (flowers visited, host plants) and prey on the left, natural enemies
+on the right. Used by `../PanelBiologicalAssociationsGraph` (one taxon, `currentOtuId`) and by
+`pages/interactions.vue` (the whole project). SVG drawn by the component; no chart library.
+
+**Props**
+
+| Prop | Default | |
+|---|---|---|
+| `graph` | required | the result of `buildGraph()` (below) |
+| `currentOtuId` | `null` | the page's own taxon, drawn as the focus |
+| `showReferences` | `true` | numbered list of the sources under the drawing |
+| `searchable` | `false` | "Find a taxon…" box (highlights a name and its food chain) |
+| `fileName` | `'hoverfly-associations'` | base name of the PNG / SVG / CSV downloads |
+| `pickable` | `false` | turn the search into "show only": Enter or "+ Show only" adds the taxon to `picked`; also enables "⇄ Compare two hoverflies" |
+| `picked` | `[]` | `v-model:picked` — the taxa shown (`[{ key, name, italic }]`); the parent builds the smaller network to draw |
+| `pool` | `null` | the whole network, when `graph` is only a part of it: the search and the comparison look for names here |
+
+**Emits:** `update:picked`.
+
+What it does: legend chips switch each relationship on and off; pointing at a name or a line
+highlights its connections and writes the relationship on the lines, read from the side
+pointed at (`VERBS`: "visits the flowers of" / "flowers visited by", "feeds on" / "host plant
+of", "preys on" / "prey of", "parasitoid of" / "host of"); clicking a name opens its page;
+**Group by family** folds names of one family (automatic above 25 names in a column);
+**↓ PNG** (2×), **↓ SVG** and **↓ CSV** downloads with legend and credit line. Column titles:
+when `graph.byKind` is true, the left columns are titled by kind ("Plants", "Prey", or "Prey
+and insects on these plants"), and the plants column has "Flowers visited" / "Host plants"
+headings inside it. English and Italian throughout.
+
+## associationGraph.js
+
+- `fetchAssociations(params, { max })` — all `/biological_associations` of the project (or of
+  an `otu_query`), with `extend[]=subject,object,biological_relationship,taxonomy`.
+- `fetchAssociationsOf(otuIds)`, `withPartnerAssociations(rows)` — the partners' own
+  associations that do not involve other hoverflies (e.g. the host plants of the aphids a
+  hoverfly eats).
+- `buildGraph(rows, { focalOtuId })` → `{ columns: [{ level, nodes }], links, byKind, … }`.
+  Hoverflies (family Syrphidae) are level 0; every relationship reads "consumer —
+  relationship — resource", so a resource sits one level below its consumer. With hoverflies
+  present (`byKind`), columns are **by kind of organism**: plants at −2, prey and plant
+  feeders at −1, natural enemies at +1, their enemies at +2. A taxon reached at two levels on
+  the same side is drawn once, in the outer column.
+- `fetchReferences(ids)` — the sources of the associations, numbered.
+- `RELATIONSHIP_SLOTS` / `slotOf(label)` — relationship → colour (fixed by name);
+  `RELATIONSHIP_IT` / `relationshipLabel(label, italian)` — Italian names; `nameParts(entity)`.
+
+## associationBus.js
+
+Reactive state shared by the Biological associations table and the network on a taxon page,
+so they work as one: `hover` (pointing at a row highlights its link in the network, and back),
+`pinnedSource` (a reference picked in either is highlighted in both), `sourceNumbers` (the
+same reference number in both). `sameName(a, b)` compares names case-insensitively.
+
+## ontology.js
+
+Maps SoI relationships to the **Relation Ontology** (the vocabulary GloBI uses) and life
+stages to **Uberon**, so each association reads as a standard statement, e.g. *Episyrphus
+balteatus* [larval stage] — preys on (RO_0002439) → *Aphis fabae*. A URI entered on the term
+in TaxonWorks (controlled vocabulary term → URI) always wins over this list. Used by
+`../PanelBiologicalAssociationsTable`.
+
+## italyAreas.js and ItalyAreaMap.vue
+
+`regionOf(name)`: a TaxonWorks geographic area name → the Italian region on the SoI map
+(`'*'` for the whole of Italy, `null` outside Italy); spellings ("Sicily" = "Sicilia") through
+`REGION_ALIASES` in `pages/components/Atlas/useAtlas.js`. `italyAreas.js` is used by `../PanelDistribution`
+and `../PanelBiologicalAssociationsTable`. `ItalyAreaMap.vue` draws a small map of Italy with
+given regions highlighted — in the associations table, where an association was recorded.
+
+## otuNames.js and specimenRef.js
+
+- `otuNames.js` — names for a few OTU ids, cached for the page's lifetime (labels of filters).
+  Used by `../PanelMapV2` and `../PanelSpecimenOccurrences`.
+- `specimenRef.js` — resolves an association subject/object to the specimen it refers to
+  (directly, or through an anatomical part such as a nidus or an egg). Used by `DwcTable.vue`
+  and `../PanelSpecimenOccurrences`.
+
+## panel-tokens.css
+
+Colour tokens (`--pp-…`) used only by the custom panels, kept out of the site palette so a
+panel copied to another TaxonPages project keeps working; a host can retint them in its own
+`:root` / `.dark`.
+

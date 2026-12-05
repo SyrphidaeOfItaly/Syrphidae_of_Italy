@@ -21,17 +21,19 @@ and a README full of code breaks the build. That is why the READMEs here are nam
 | `/` | `home.vue` | Home | Home page, assembled from `components/Home/` |
 | `/taxa` | `taxa/index.vue` | Genera | Table of all genera: subfamily, species in Italy and worldwide, realms, keys — see `taxa/README.markdown` |
 | `/taxa/:name` | `taxa/[name].vue` | — | Genus profile (written account + live species list) |
-| `/atlas` | `atlas.vue` | Atlas | Records per Italian region (map), species per region, flight season, European Red List |
-| `/interactions` | `interactions.vue` | Interactions | Network of every biological association + plant families chart |
+| `/atlas` | `atlas.vue` | Explore › Atlas | Records per Italian region (map), species per region, flight season, European Red List |
+| `/interactions` | `interactions.vue` | Explore › Interactions | Network of every biological association: search and "show only" chosen taxa, compare two hoverflies; plant families chart — see `components/Interactions/README.markdown` |
 | `/bibliography` | `bibliography.vue` | Bibliography | Searchable, filterable bibliography with exports — see `components/Bibliography/README.markdown` |
 | `/data` | `data.vue` | Data | Occurrence explorer (species / records / map), Darwin Core CSV — see `components/Data/README.markdown` |
-| `/newtaxa` | `newtaxa.vue` | Latest › Names added | Names most recently added (`components/Recent/`) |
-| `/newreferences` | `newreferences.vue` | Latest › References added | References most recently added (`components/Recent/`) |
+| `/newtaxa` | `newtaxa.vue` | What's new › Names added | Names most recently added (`components/Recent/`) |
+| `/newreferences` | `newreferences.vue` | What's new › References added | References most recently added (`components/Recent/`) |
 | `/about` | `about.vue` | About › About SoI | Project, aims, open data on GBIF (how the data flow from TaxonWorks to GBIF), team (from `components/Section/Data/curators.js`) |
 | `/help-wanted` | `help-wanted.vue` | About › Help wanted | Species still missing a photo, an Italian record, ecological data or interactions |
+| `/releases` | `releases.vue` | Releases | Data releases on Zenodo (DOI, counts, changes), read from `soi-releases` through `src/utils/soiReleases.js` |
 
-Routes provided by modules rather than pages: `/keys` and `/key/:id` (`modules/keys`),
-`/interactive-key/:id` (`modules/interactiveKeys`), `/news` (TaxonPages news module),
+Routes provided by modules rather than pages: `/keys` and `/key/:id` (`modules/keys`, menu
+Explore › Keys), `/interactive-key/:id` (`modules/interactiveKeys`), `/news` and `/news/:id`
+(`src/modules/news`, menu What's new › News — see its README),
 species pages `/otus/:id/...` (panels in `panels/` — see `panels/README.md` — layout in `config/taxa_page.yml`).
 
 The stock TaxonPages filters are still reachable but no longer in the menu:
@@ -39,8 +41,11 @@ The stock TaxonPages filters are still reachable but no longer in the menu:
 and `/resources/tw/filter/dwc_otus`. Their headings are customised in
 `src/modules/bibliography/views/index.vue` and `src/modules/DwCFilter/views/index.vue`.
 
-The menu itself is `config/header.yml`; Italian menu labels are in `MENU_IT` in
-`src/utils/soiLang.js` (add a line there when you add a menu item).
+The menu itself is `config/header.yml` (groups with a `submenu` open a drop-down; each entry
+can have a one-line `description`), drawn by `src/components/Navbar/` — see its README.
+Italian menu labels and descriptions are in `MENU_IT` in `src/utils/soiLang.js` (add a line
+there when you add a menu item). The home page draws its map of the site from the same
+`header.yml`, so a new menu entry appears there too.
 
 ## Data
 
@@ -88,6 +93,7 @@ Ids hard-coded in pages (change them here if they change in TaxonWorks):
 | `components/Section/` | Mostly the previous home page (unused) + `Data/curators.js` (used) | yes |
 | `components/Icon/` | Small SVG icons used by `Section/SectionData.vue` | yes |
 | `components/TaxonProfile.vue` | Genus profile layout used by `taxa/[name].vue` | see `taxa/README.markdown` |
+| `components/GenusHabitats.vue` | "Habitats of the species" on a genus profile: habitat mix (stacked bars) or dot matrix, per species, from the literature in SoI | see `taxa/README.markdown` |
 | `components/AnimateNumber.vue` | Counts up to a number (used by `Section/Data/DataType.vue`) | — |
 | `components/ImageCarrousel.vue` | Image slider (used by `Section/SectionLandscape.vue`) | — |
 | `components/OSFLogo.vue`, `components/ProfileStats.vue` | Not used at the moment | — |
@@ -97,5 +103,6 @@ Ids hard-coded in pages (change them here if they change in TaxonWorks):
 
 1. Create `pages/<name>.vue` with `<div class="soi">`, `<SoiMasthead>` and a `useT` dictionary.
 2. Set the tab title with `useHead({ title: () => \`${t('eyebrow')} — Syrphidae of Italy\` })`.
-3. Add it to `config/header.yml` and its Italian label to `MENU_IT`.
+3. Add it to `config/header.yml` (with a short `description` if it sits in a drop-down) and its
+   Italian label and description to `MENU_IT`.
 4. Restart the dev server.

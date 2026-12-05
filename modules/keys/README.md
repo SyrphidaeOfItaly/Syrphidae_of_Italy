@@ -107,9 +107,28 @@ Couplet numbers print in the classic style, "1." in bold (no circle; `.key-coupl
 
 ### Keys page
 
+`KeysIndex.vue` (`/keys`), menu Explore › Keys.
+
+- **Start here** — the keys above genus rank (the key to the Italian genera) in a large card,
+  with scope, couplets, taxa reached and a **Start key** button.
+- **Keys to the species of each genus** — one card per genus (its English and Italian keys
+  together, as **EN English →** / **IT Italian →** buttons; the language comes from the
+  "(EN)" / "(IT)" suffix of the key title), with the genus name and author, couplets, taxa
+  reached and when it was last updated.
+- **A small picture** on each card, chosen in this order (`loadPictures()`):
+  1. a SoI image depicting the genus or a taxon its keys lead to (`/depictions` + `/images`);
+  2. a figure from the key itself (an image depicted on one of its leads);
+  3. a CC0 or CC BY photograph of the genus from GBIF (`gbifPhoto()`): the genus is looked up
+     only inside Syrphidae in the GBIF Backbone (`species/search`, `highertaxonKey=6920`,
+     exact name), so a namesake in another group is never used; Italian records first, then
+     anywhere; iNaturalist images use their medium-size copy. The credit (photographer and
+     licence) shows on hover and links the GBIF record.
+
+  Pictures are optional: if none is found the card has none, and a broken image is dropped.
+- **Filter keys by taxon name…** — matches title, scope, description and the taxa a key reaches.
 - **Find the key for a species** — every taxon reached by the public keys, with the key(s)
   that reach it, searchable (`speciesIndex`; the taxa come from the `/leads/key/:id` calls
-  the page already makes). The key filter at the top also matches the taxa a key reaches.
+  the page already makes).
 
 Tests: `node modules/keys/lib/keyExtras.test.js`.
 

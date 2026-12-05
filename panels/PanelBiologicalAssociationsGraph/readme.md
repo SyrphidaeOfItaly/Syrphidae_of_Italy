@@ -1,17 +1,25 @@
 # PanelBiologicalAssociationsGraph (`panel:biological-associations-graph`)
 
 A network drawing of a taxon's biological associations, shown under the
-Biological associations table (`panel:biological-associations-v2`). Hidden when
-the taxon has none.
+Biological associations table (`panel:biological-associations-table`), on the
+Biological associations tab of species pages. Hidden when the taxon has none.
 
-- **Left:** what the hoverfly uses — flowers visited, plants fed on, prey.
+- **Left:** what the hoverfly uses, in columns **by kind of organism**: plants (headed
+  "Flowers visited" and "Host plants" inside the column) and prey (or "Prey and insects on
+  these plants"), with the aphids' host plants further out.
 - **Middle:** the hoverfly (or, on a genus page, its species with records).
-- **Right:** natural enemies — e.g. parasitoids ("Host of").
+- **Right:** natural enemies — e.g. parasitoids — and their own enemies.
+
+Each taxon is drawn once: a plant that is both visited by the hoverfly and fed on by its prey
+sits in the outer (plants) column, so no column title is ever wrong.
 
 Line colour = relationship (fixed per relationship name in
 `../_shared/associationGraph.js` → `RELATIONSHIP_SLOTS`; any other relationship
 is a grey dashed line). Line width and dot size grow with the number of records.
-Hover highlights connections; clicking a name opens its taxon page.
+Pointing at a name or a line highlights its connections and writes the relationship on
+each line, read from the side pointed at ("visits the flowers of" / "flowers visited by",
+"feeds on" / "host plant of", "preys on" / "prey of", "parasitoid of" / "host of"; English
+and Italian). Clicking a name opens its taxon page.
 
 **Layout:** hoverflies are ordered by their main kind of association and placed
 beside the names they are linked to; aphid prey are followed by the plants they
@@ -45,8 +53,10 @@ uses the same component for the whole project.
   when a section has more than 25 names;
 - **↓ CSV** downloads the associations shown (consumer, relationship, resource,
   families, records, references);
-- on the Interactions page, **Find a taxon** highlights a name and its whole
-  food chain.
+- on the Interactions page only (`searchable`, `pickable`): **Find a taxon** highlights a name
+  and its whole food chain; Enter or "+ Show only" draws just the network of
+  the taxa found, and **⇄ Compare two hoverflies** sets two hoverflies side by side and lists
+  what they share — see `pages/components/Interactions/README.markdown`.
 
 Families are written in a column beside the names, with a bracket per run; in a
 column that also receives links from further out (the aphids, linked to their

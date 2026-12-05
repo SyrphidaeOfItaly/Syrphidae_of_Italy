@@ -22,7 +22,10 @@ The hand-written accounts only add what TaxonWorks does not have.
 
 - valid genera, species, subfamilies and tribes below Syrphidae (taxon name 1095229),
   from `/taxon_names?descendants=true&validity=true&rank[]=…`;
-- **species in Italy** = valid species of the genus in the catalogue;
+- **species in Italy** = valid species of the genus in the catalogue (all of them, including
+  species expected in Italy or held in Italian collections; the home page's "Species in
+  Italy" is stricter — only species with at least one Italian occurrence, see
+  `components/Home/README.markdown`);
 - **subfamily**: walked up from the genus through tribes;
 - **keys**: dichotomous keys (`/leads`) whose end points at the genus OTU; a key whose
   title contains "(EN)" is the English key, any other is the Italian key;
@@ -65,3 +68,20 @@ Header with author, subfamily, species worldwide and in Italy, realms and key bu
 account is in preparation); the list of Italian species, each linked to its species
 page (OTUs looked up by `taxon_name_id`); the references; a link to the genus page in
 the catalogue ("Names, records & data").
+
+### Habitats of the species (`../components/GenusHabitats.vue`)
+
+Below the species list, on genera with at least two species with habitat data. For each
+species, the habitats given in the literature (TaxonWorks contents, the same data as the
+Biology tab) are grouped into five types — woodland, scrub & Mediterranean shrubland,
+grassland, wetland & coast, farmland & urban — with the helpers of
+`panels/PanelBiology/habitatData.js` (`loadAllHabitats`, `profileOf`, `MAIN_TYPES`,
+`TYPE_COLOR`). Two views:
+
+- **Habitat mix**: one stacked bar per species (share of each type), total number of habitats
+  at the end; species are grouped by their main type, specialists first.
+- **Dot matrix**: species × habitat type, dot size = number of habitats of that type.
+
+Clicking a species opens its Biology tab. Prop: `species` (`[{ id, html, otuId }]`, from the
+genus profile).
+

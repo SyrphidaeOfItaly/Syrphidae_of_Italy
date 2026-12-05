@@ -1,5 +1,8 @@
 # PanelGbifTaxon
 
+> **Not used at the moment** — removed from the GBIF tab pending a redesign (see the comment
+> in `config/taxa_page.yml`).
+
 > **Compatibility:** `@sfgrp/taxonpages` ≥ 0.5.4 (npm package setup)
 
 Originally copied from [MortenHofft/taxonpages](https://github.com/MortenHofft/taxonpages) by [Morten Høfft](https://github.com/MortenHofft) on 2026-05-21. **Rebuilt 2026-08-31** from a name-overlap Venn into a concept alignment; almost nothing of the original remains.

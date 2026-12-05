@@ -1,5 +1,9 @@
 # PanelBiologicalAssociationsV2
 
+> **Not used at the moment.** The Biological associations tab uses
+> `PanelBiologicalAssociationsTable` and `PanelBiologicalAssociationsGraph`; this panel is kept
+> as the previous table (switch back in `config/taxa_page.yml` if needed).
+
 New experimental panel (`panel:biological-associations-v2`) displaying biological associations for a taxon. Based on the built-in `panel:biological-associations` panel.
 
 Added features: with inline depictions, asserted distributions, and citations that can be clicked to show the full reference. URLs in references are clickable both in the citation popup and the image popup. 

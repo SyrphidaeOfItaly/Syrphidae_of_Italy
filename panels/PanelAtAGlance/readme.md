@@ -25,3 +25,6 @@ of what SoI knows about the species, in English or Italian.
 
 Uses `pages/components/Atlas/SeasonBars.vue`, `RedListBadge.vue` and `useAtlas.js`
 (`REGION_ALIASES`). Placed in `config/taxa_page.yml`, overview tab, first column.
+
+Trait texts get the same spelling fixes as the Biology tab (`fixSpelling` in
+`../PanelBiology/traits.js`, e.g. Polivoltine → Polyvoltine, Zoophagus → Zoophagous).

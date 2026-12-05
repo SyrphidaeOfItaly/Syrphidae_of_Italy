@@ -8,7 +8,9 @@ per-species aggregate view).
   `SingleSpeciesOccurrences`, anything higher → `SpeciesBars`.
 - `SingleSpeciesOccurrences.vue` — one OTU. Single `dwc.json` fetch, records
   grouped/collapsed by shared collecting event via `lib/groupRecords.js`.
-  Country / collector / type / media filters, List vs Phenology view.
+  Country / collector / type / media filters, List vs Phenology view. **Filed under**: when
+  records of the species are filed under more than one name, chips (All · the valid name · each
+  synonym, marked *invalid*) show the records of one name only.
 - `SpeciesBars.vue` — per-species bars for a higher taxon; expanding one mounts
   `SingleSpeciesOccurrences` for that species.
 - `ListRecords.vue`, `MultiSelect.vue` — presentational.

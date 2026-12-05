@@ -13,3 +13,6 @@ config/**/*.development.yml
 !src/**
 !modules
 !modules/**
+!docs
+!docs/**
+!SOI.md

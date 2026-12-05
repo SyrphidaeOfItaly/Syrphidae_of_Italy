@@ -75,7 +75,9 @@ through `useT`).
   (`localStorage` key `soi-map-tile`, in `src/components/Map/VMap.client.vue`). Restart the dev
   server after editing `config/maps.yml`.
 - **Name filter**: on a valid name's page, records can be shown for all names, the valid name or
-  one synonym (records "filed under" an invalid name).
+  one synonym (records "filed under" an invalid name). On the page of an invalid name the map
+  starts with the records filed under that name only, with a note saying so ("Choose “All” to
+  see every record of the valid species"), or shows all records when none are filed under it.
 - **Legend**: click a type to hide or show it; the magnifier next to "Primary type" zooms to it.
 - **Full screen** button.
 - **Editor mode** (`?editor=1`, remembered; `?editor=0` to leave): lists records far from every

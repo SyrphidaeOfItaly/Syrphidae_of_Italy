@@ -42,6 +42,12 @@ is which:
     Garrigue, Heath, shrubs → Scrub; Grassland, Meadow, Hay → Grassland; Lagoon, Marsh,
     Dunes, Beach → Wetland & coast; Fields, Orchard, Vineyards, Park, Garden → Farmland &
     urban). A new habitat that matches no rule goes under Other — add a word to the rules.
+  - *Habitat profile* (`components/HabitatRadar.vue`) — a five-axis radar (woodland, scrub,
+    grassland, wetland & coast, farmland & urban): how many habitats the literature gives for
+    each type. Below it, the **most similar species** (the five with the highest share of
+    habitats in common — shared habitats ÷ all habitats of the two species, shown as %); click up to two to draw them on the radar, dashed, with a
+    legend. Habitat data of all species come from `habitatData.js` (loaded once, shared with
+    the genus page's "Habitats of the species").
   - *Flowers visited* (`components/FlowersVisited.vue`) — one bar per plant family, length =
     number of genera, biggest first; the first 8 families, then "Show all". Literature and
     the flower visits recorded in SoI are merged; a green dot marks genera (and families)
@@ -130,6 +136,8 @@ with controlled values.
 | `PanelBiology.vue` | The tab |
 | `components/FlowersVisited.vue` | Flowers visited: family bars, genera, other visitors of a genus |
 | `components/HabitatProfile.vue` | Preferred habitat: breadth, habitat types, other species sharing a habitat |
+| `components/HabitatRadar.vue` | Habitat profile radar and most similar species (compare up to two) |
+| `habitatData.js` | Habitat data of all species, loaded once: `loadAllHabitats`, `profileOf`, `overlap`, `mostSimilar`, `MAIN_TYPES`, `TYPE_COLOR` (also used by `pages/components/GenusHabitats.vue`) |
 | `components/LarvalHabitat.vue` | Where larvae live: height scale of the vegetation layers, other species with larvae in a layer |
 | `traits.js` | Pure functions: `traitsOf(contents)`, `flowerGroups(items, soi)`, `habitatType`, `habitatGroups`, `larvalLayers`, `parseMonths`, `splitList`, `toNumber`, `voltinism`, `migratory`, `overwintering`, `trophism`, `fixSpelling`, `TOPIC` |
 | `traits.test.mjs` | Tests: `node panels/PanelBiology/traits.test.mjs` |

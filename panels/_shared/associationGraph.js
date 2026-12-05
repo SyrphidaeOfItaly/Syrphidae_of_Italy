@@ -10,8 +10,10 @@
  * Every relationship used in SoI reads "consumer — relationship — resource"
  * (Flower visitation, Phytophagous on, Predator of, Parasitoid of), so the
  * object of an association sits one level below its subject. Levels are worked
- * out outwards from the hoverflies (family Syrphidae); a name can appear in two
- * columns (e.g. a plant visited by a hoverfly and fed on by an aphid).
+ * out outwards from the hoverflies (family Syrphidae). With hoverflies present the
+ * columns are by kind of organism (plants, prey, hoverflies, enemies), and a name
+ * reached at two levels on the same side (e.g. a plant visited by a hoverfly and fed
+ * on by an aphid) is drawn once, in the outer column.
  *
  * Used by panels/PanelBiologicalAssociationsGraph (one taxon) and
  * pages/interactions.vue (the whole project).
