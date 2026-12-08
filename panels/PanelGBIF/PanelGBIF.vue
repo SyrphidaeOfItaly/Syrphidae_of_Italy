@@ -26,6 +26,11 @@
             <strong>{{ fmt(counts.soi) }}</strong>
             {{ counts.soi === 1 ? t('soi1') : t('soi') }}
           </a>
+          <span
+            v-if="counts.soi !== counts.soiItaly"
+            class="pg-sub"
+            >{{ t('soiSplit', { it: fmt(counts.soiItaly), other: fmt(counts.soi - counts.soiItaly) }) }}</span
+          >
         </li>
         <li>
           <a
@@ -35,6 +40,11 @@
           >
             <strong>{{ fmt(counts.italy) }}</strong> {{ t('italy') }}
           </a>
+          <span
+            v-if="counts.italy && counts.soiItaly"
+            class="pg-sub"
+            >{{ t('italyShare', { n: fmt(counts.soiItaly), p: Math.round((counts.soiItaly / counts.italy) * 100) }) }}</span
+          >
         </li>
         <li>
           <a
@@ -86,6 +96,8 @@ const t = useT({
     soi: 'records published by SoI',
     soi1: 'record published by SoI',
     italy: 'records from Italy (all publishers)',
+    soiSplit: '{it} from Italy, {other} from other countries',
+    italyShare: '{n} of them from SoI ({p}%)',
     world: 'records worldwide',
     note: 'SoI records are part of the',
     dataset: 'SoI occurrence dataset on GBIF'
@@ -95,6 +107,8 @@ const t = useT({
     soi: 'record pubblicati da SoI',
     soi1: 'record pubblicato da SoI',
     italy: 'record dall’Italia (tutti i publisher)',
+    soiSplit: '{it} dall’Italia, {other} da altri paesi',
+    italyShare: 'di cui {n} da SoI ({p}%)',
     world: 'record nel mondo',
     note: 'I record di SoI fanno parte del',
     dataset: 'dataset di occorrenze di SoI su GBIF'
@@ -135,6 +149,11 @@ onMounted(async () => {
 }
 .pg-counts a:hover {
   text-decoration: underline;
+}
+.pg-sub {
+  display: block;
+  font-size: 0.8em;
+  opacity: 0.75;
 }
 .pg-counts strong {
   font-variant-numeric: tabular-nums;

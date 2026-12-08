@@ -152,6 +152,13 @@
                 role="group"
                 :aria-label="altAria"
               >
+                <i
+                  v-for="v in altTicks.slice(1, -1)"
+                  :key="`g${v}`"
+                  class="bio-grid"
+                  :style="{ left: (v / altMax) * 100 + '%' }"
+                  aria-hidden="true"
+                />
                 <span
                   v-if="traits.altitude"
                   class="bio-band"
@@ -162,7 +169,7 @@
                   :key="e"
                   class="bio-tick"
                   :class="{ on: hoverElev === e || pickedElev === e }"
-                  :style="{ left: (e / altMax) * 100 + '%' }"
+                  :style="{ left: (e / altMax) * 100 + '%', '--w': tickWidth(e) }"
                   tabindex="0"
                   role="button"
                   :aria-pressed="pickedElev === e"
@@ -184,13 +191,48 @@
                   >
                 </span>
               </div>
-              <div class="bio-axis">
-                <span>0</span><span>{{ fmt(altMax / 2) }} m</span><span>{{ fmt(altMax) }} m</span>
+              <div
+                class="bio-axis-alt"
+                aria-hidden="true"
+              >
+                <span
+                  v-for="v in altTicks"
+                  :key="v"
+                  :class="{ first: v === 0, last: v === altMax }"
+                  :style="{ left: (v / altMax) * 100 + '%' }"
+                  >{{ fmt(v) }}{{ v === altMax ? ' m' : '' }}</span
+                >
               </div>
               <p class="bio-legend">
                 <span v-if="traits.altitude"><i class="sw lit" /> {{ t('litAltitude', { r: range(traits.altitude, 'm') }) }}</span>
                 <span v-if="recordElevations.length"><i class="sw tick" /> {{ t('elevRecords', { r: elevRange }) }}</span>
               </p>
+              <!-- every elevation, with its number of records: hover to find it on the bar, click to list the records -->
+              <div
+                v-if="recordElevations.length"
+                class="bio-elevs"
+              >
+                <button
+                  v-for="e in recordElevations"
+                  :key="`c${e}`"
+                  type="button"
+                  class="bio-elev"
+                  :class="{ on: pickedElev === e, hot: hoverElev === e }"
+                  :aria-pressed="pickedElev === e"
+                  @mouseenter="hoverElev = e"
+                  @mouseleave="hoverElev = null"
+                  @click="pickElev(e)"
+                >
+                  {{ fmt(e) }} m<span v-if="(elevCounts.get(e) || 0) > 1"> ×{{ elevCounts.get(e) }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="bio-dl"
+                  @click="downloadElevations"
+                >
+                  {{ t('elevCsv') }}
+                </button>
+              </div>
               <p
                 v-if="altNote"
                 class="bio-note"
@@ -392,6 +434,7 @@ const t = useT({
     litAltitude: 'Range given in the literature ({r})',
     fromRecords: 'SoI records per month ({n})',
     elevRecords: 'SoI records ({r})',
+    elevCsv: 'Download (CSV)',
     notLitMonth: 'not in the literature season',
     seasonInside: 'All dated SoI records fall within the flight season given in the literature.',
     seasonOutside: '{r} in SoI were collected outside the flight season given in the literature ({m}).',
@@ -457,6 +500,7 @@ const t = useT({
     litAltitude: 'Intervallo indicato in letteratura ({r})',
     fromRecords: 'record di SoI per mese ({n})',
     elevRecords: 'record di SoI ({r})',
+    elevCsv: 'Scarica (CSV)',
     notLitMonth: 'fuori dal periodo indicato in letteratura',
     seasonInside: 'Tutti i record datati di SoI cadono nel periodo di volo indicato in letteratura.',
     seasonOutside: '{r} di SoI sono stati raccolti fuori dal periodo di volo indicato in letteratura ({m}).',
@@ -567,6 +611,19 @@ function recordsAt(e) {
     .filter((r) => elevOf(r) === e)
     .sort((a, b) => String(b.eventDate || '').localeCompare(String(a.eventDate || '')))
 }
+// All records with an elevation, as a CSV file
+function downloadElevations() {
+  const cols = ['scientificName', 'catalogNumber', 'minimumElevationInMeters', 'maximumElevationInMeters', 'verbatimElevation', 'eventDate', 'stateProvince', 'verbatimLocality', 'decimalLatitude', 'decimalLongitude', 'recordedBy', 'institutionCode', 'occurrenceID']
+  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`
+  const rows = records.value.filter((r) => elevOf(r) !== null).sort((a, b) => elevOf(a) - elevOf(b))
+  const csv = '\ufeff' + [cols.join(','), ...rows.map((r) => cols.map((c) => q(r[c])).join(','))].join('\r\n')
+  const name = (rows[0]?.scientificName || 'SoI').replace(/\s*\(.*$/, '').replace(/[^A-Za-z]+/g, '_')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+  a.download = `${name}_elevations.csv`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
 function elevText(r) {
   const lo = Number(r.minimumElevationInMeters)
   const hi = Number(r.maximumElevationInMeters)
@@ -587,6 +644,15 @@ const altMax = computed(() => {
   const top = Math.max(traits.value.altitude?.max || 0, traits.value.altitude?.min || 0, ...recordElevations.value, 1000)
   return Math.ceil(top / 500) * 500
 })
+// Axis marks every 250, 500 or 1000 m, depending on the height of the scale
+const altTicks = computed(() => {
+  const step = altMax.value <= 1000 ? 250 : altMax.value <= 2500 ? 500 : 1000
+  const out = []
+  for (let v = 0; v <= altMax.value; v += step) out.push(v)
+  return out
+})
+// Marks get thicker with more records at that elevation
+const tickWidth = (e) => `${Math.min(2 + ((elevCounts.value.get(e) || 1) - 1), 6)}px`
 const sizeMax = computed(() => Math.max(20, Math.ceil((traits.value.length?.max || 0) / 5) * 5))
 
 function band(min, max, scale) {
@@ -823,6 +889,70 @@ onBeforeUnmount(() => controller.abort())
   background: var(--soi-paper-2, #f2ecdd);
   border: 1px solid var(--bio-rule);
 }
+.bio-grid {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--bio-rule);
+  opacity: 0.8;
+}
+.bio-elevs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+.bio-elev,
+.bio-dl {
+  font-size: 0.7rem;
+  line-height: 1.4;
+  padding: 0.05rem 0.45rem;
+  border: 1px solid var(--bio-rule);
+  border-radius: 999px;
+  background: var(--soi-card, #fff);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.bio-elev span {
+  color: var(--bio-muted);
+}
+.bio-elev.hot,
+.bio-elev:hover {
+  border-color: var(--bio-bar);
+}
+.bio-elev.on {
+  background: var(--bio-bar);
+  border-color: var(--bio-bar);
+  color: #fff;
+}
+.bio-elev.on span {
+  color: inherit;
+}
+.bio-dl {
+  margin-left: auto;
+  border-style: dashed;
+  font-weight: 600;
+}
+.bio-axis-alt {
+  position: relative;
+  height: 1rem;
+  margin-top: 0.3rem;
+  font-size: 0.7rem;
+  color: var(--bio-muted);
+  font-variant-numeric: tabular-nums;
+}
+.bio-axis-alt span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.bio-axis-alt span.first {
+  transform: none;
+}
+.bio-axis-alt span.last {
+  transform: translateX(-100%);
+}
 .bio-band {
   position: absolute;
   top: -1px;
@@ -845,8 +975,8 @@ onBeforeUnmount(() => controller.abort())
   position: absolute;
   top: 2px;
   bottom: 2px;
-  left: 5px;
-  width: 2px;
+  left: calc(6px - var(--w, 2px) / 2);
+  width: var(--w, 2px);
   background: var(--bio-bar);
   box-shadow: 0 0 0 1px var(--soi-card, #fff);
 }

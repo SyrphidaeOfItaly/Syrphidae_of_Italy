@@ -320,11 +320,26 @@ const CiteChips = defineComponent({
 const ALIAS = new Map()
 Object.entries(REGION_ALIASES).forEach(([region, aliases]) => aliases.forEach((a) => ALIAS.set(a.toLowerCase(), region)))
 
+// Region of a record: its stateProvince; when the collecting event has no
+// geographic area yet (no country, no stateProvince), the one region named in
+// the verbatim locality ("Italia - Veneto UL 35 Venezia: Caorle…")
+const ALIAS_RE = [...ALIAS.entries()]
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([a, reg]) => [new RegExp(`(^|[^a-zà-ÿ])${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-zà-ÿ]|$)`, 'i'), reg])
+function regionOfRecord(r) {
+  if (r.country && r.country !== 'Italy') return null
+  const reg = ALIAS.get(String(r.stateProvince || '').toLowerCase())
+  if (reg || r.stateProvince) return reg || null
+  const text = [r.verbatimLocality, r.locality].filter(Boolean).join(' ')
+  if (!text) return null
+  const hits = new Set(ALIAS_RE.filter(([re]) => re.test(text)).map(([, g]) => g))
+  return hits.size === 1 ? [...hits][0] : null
+}
+
 const records = computed(() => {
   const m = {}
   dwc.value.forEach((r) => {
-    if (r.country && r.country !== 'Italy') return
-    const reg = ALIAS.get(String(r.stateProvince || '').toLowerCase())
+    const reg = regionOfRecord(r)
     if (reg) m[reg] = (m[reg] || 0) + 1
   })
   return m
@@ -345,7 +360,7 @@ const italyWhole = computed(() => dedupe(assertions.value.filter((a) => a.region
 
 function recordsIn(reg) {
   return dwc.value
-    .filter((r) => (!r.country || r.country === 'Italy') && ALIAS.get(String(r.stateProvince || '').toLowerCase()) === reg)
+    .filter((r) => regionOfRecord(r) === reg)
     .sort((a, b) => String(b.eventDate || '').localeCompare(String(a.eventDate || '')))
 }
 

@@ -105,8 +105,15 @@ export async function matchTaxon(name) {
 /** Record counts on GBIF for a taxon: from SoI, from Italy, everywhere. */
 export async function taxonCounts(taxonKey) {
   const count = (q) => getJson(`occurrence/search?taxonKey=${taxonKey}&limit=0${q}`).then((d) => d.count ?? 0)
-  const [soi, italy, world] = await Promise.all([count(`&datasetKey=${GBIF.datasetKey}`), count('&country=IT'), count('')])
-  return { soi, italy, world }
+  // soiItaly: SoI records from Italy. SoI also holds specimens from other countries
+  // (types and comparison material in collections), so soi can be larger than italy.
+  const [soi, soiItaly, italy, world] = await Promise.all([
+    count(`&datasetKey=${GBIF.datasetKey}`),
+    count(`&datasetKey=${GBIF.datasetKey}&country=IT`),
+    count('&country=IT'),
+    count('')
+  ])
+  return { soi, soiItaly, italy, world }
 }
 
 export const taxonLinks = (taxonKey) => ({

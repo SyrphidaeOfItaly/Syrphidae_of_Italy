@@ -12,7 +12,7 @@ export const REGION_ALIASES = {
   'Trentino-Alto Adige': ['Trentino-Alto Adige', 'Trentino-South Tyrol', 'Trentino-Alto Adige/Südtirol'],
   Veneto: ['Veneto'],
   'Friuli-Venezia Giulia': ['Friuli-Venezia Giulia', 'Friuli Venezia Giulia'],
-  'Emilia-Romagna': ['Emilia-Romagna'],
+  'Emilia-Romagna': ['Emilia-Romagna', 'Emilia Romagna'],
   Marche: ['Marche'],
   Toscana: ['Toscana', 'Tuscany'],
   Umbria: ['Umbria'],
