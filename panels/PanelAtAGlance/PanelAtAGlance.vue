@@ -129,13 +129,36 @@
               :key="r.name"
               :d="r.d"
               class="soi-mini"
-              :class="{ on: regionSet.has(r.name) }"
+              :class="{ on: regionSet.has(r.name), hot: hover === r.name }"
+              :tabindex="regionSet.has(r.name) && speciesName ? 0 : undefined"
+              :role="regionSet.has(r.name) && speciesName ? 'link' : undefined"
+              :aria-label="regionLabel(r.name)"
+              @mouseenter="hover = r.name"
+              @mouseleave="hover = null"
+              @focus="hover = r.name"
+              @blur="hover = null"
+              @click="openRegion(r.name)"
+              @keydown.enter.prevent="openRegion(r.name)"
             >
-              <title>{{ r.name }}</title>
+              <title>{{ regionLabel(r.name) }}</title>
             </path>
           </svg>
-          <p class="mt-1 text-xs soi-muted leading-snug">
-            {{ regionNames.length ? t('nRegions', { n: regionNames.length }) : t('noRegions') }}
+          <p
+            class="mt-1 text-xs soi-muted leading-snug"
+            aria-live="polite"
+          >
+            <template v-if="hover">
+              <span class="font-semibold text-base-content">{{ hover }}</span>
+              · {{ regionLine(hover) }}
+            </template>
+            <template v-else>
+              {{ regionNames.length ? t('nRegions', { n: regionNames.length }) : t('noRegions') }}
+              <span
+                v-if="regionNames.length && speciesName"
+                class="block"
+                >{{ t('clickHint') }}</span
+              >
+            </template>
           </p>
         </div>
       </div>
@@ -174,6 +197,11 @@ const t = useT({
     regions: 'Regions',
     nRegions: 'Recorded in {n} regions',
     noRegions: 'No regional records yet',
+    clickHint: 'Point to a region for details; click to see its records.',
+    nRecords: '{n} records',
+    nRecords1: '1 record',
+    noneHere: 'no records',
+    openRecords: 'click to see them',
     empty: 'No records or ecological data in SoI for this species yet.',
     interactions: 'Interactions',
     seeNetwork: 'see all associations →',
@@ -202,6 +230,11 @@ const t = useT({
     regions: 'Regioni',
     nRegions: 'Presente in {n} regioni',
     noRegions: 'Nessun record regionale',
+    clickHint: 'Passa su una regione per i dettagli; clicca per vederne i record.',
+    nRecords: '{n} record',
+    nRecords1: '1 record',
+    noneHere: 'nessun record',
+    openRecords: 'clicca per vederli',
     empty: 'Ancora nessun record o dato ecologico in SoI per questa specie.',
     interactions: 'Interazioni',
     seeNetwork: 'vedi tutte le associazioni →',
@@ -271,14 +304,58 @@ const years = computed(() => {
   return lo === hi ? String(lo) : `${lo}–${hi}`
 })
 
-const regionSet = computed(
-  () =>
-    new Set(
-      italian.value
-        .map((r) => aliasToRegion[String(r.stateProvince || '').toLowerCase()])
-        .filter(Boolean)
-    )
-)
+// Region of a record: its stateProvince; if the record has none yet, the one region
+// named in its locality (same rule as the Distribution panel, so the two agree)
+const ALIAS_RE = Object.entries(aliasToRegion)
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([a, reg]) => [new RegExp(`(^|[^a-zà-ÿ])${a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-zà-ÿ]|$)`, 'i'), reg])
+function regionOfRecord(r) {
+  const reg = aliasToRegion[String(r.stateProvince || '').toLowerCase()]
+  if (reg || r.stateProvince) return reg || null
+  const text = [r.verbatimLocality, r.locality].filter(Boolean).join(' ')
+  if (!text) return null
+  const hits = new Set(ALIAS_RE.filter(([re]) => re.test(text)).map(([, g]) => g))
+  return hits.size === 1 ? [...hits][0] : null
+}
+
+// Per region: number of records and year range
+const regionStats = computed(() => {
+  const m = {}
+  italian.value.forEach((r) => {
+    const reg = regionOfRecord(r)
+    if (!reg) return
+    const s = (m[reg] ||= { n: 0, lo: null, hi: null })
+    s.n++
+    const y = Number(String(r.eventDate || r.year || '').slice(0, 4))
+    if (y > 1700) {
+      s.lo = s.lo === null ? y : Math.min(s.lo, y)
+      s.hi = s.hi === null ? y : Math.max(s.hi, y)
+    }
+  })
+  return m
+})
+const regionSet = computed(() => new Set(Object.keys(regionStats.value)))
+
+const speciesName = computed(() => {
+  const r = records.value.find((x) => x.genus && x.specificEpithet)
+  return r ? `${r.genus} ${r.specificEpithet}` : ''
+})
+
+const hover = ref(null)
+function regionLine(name) {
+  const s = regionStats.value[name]
+  if (!s) return t('noneHere')
+  const years = s.lo ? (s.lo === s.hi ? ` · ${s.lo}` : ` · ${s.lo}–${s.hi}`) : ''
+  const n = s.n === 1 ? t('nRecords1') : t('nRecords', { n: s.n })
+  return `${n}${years}${speciesName.value ? ` — ${t('openRecords')}` : ''}`
+}
+const regionLabel = (name) => `${name}: ${regionLine(name)}`
+
+// Click: the SoI records of this species in that region (same link as the Distribution table)
+function openRegion(name) {
+  if (!regionSet.value.has(name) || !speciesName.value) return
+  router.push({ path: '/data', query: { species: speciesName.value, region: name, view: 'records' } })
+}
 const regionNames = computed(() => [...regionSet.value].sort())
 
 function textOf(topic) {
@@ -396,6 +473,15 @@ onBeforeUnmount(() => controller.abort())
 .soi-mini.on {
   fill: var(--soi-yellow);
   stroke: var(--soi-yellow-deep);
+  cursor: pointer;
+}
+.soi-mini.on.hot,
+.soi-mini.on:focus-visible {
+  fill: var(--soi-yellow-deep);
+  outline: none;
+}
+.soi-mini.hot:not(.on) {
+  fill: var(--soi-rule);
 }
 .soi-glance-rl :deep(.soi-rl-label) {
   font-family: 'Source Sans 3', system-ui, sans-serif;
