@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <script id="hash-redirect">
+      // Old links used #/ addresses (e.g. /#/otus/123/overview): move them to the real address
+      if (location.hash.indexOf('#/') === 0) history.replaceState(null, '', location.hash.slice(1))
+    </script>
+    <!--head-tags-->
+    <!--preload-links-->
+    <!--app-state-->
+  </head>
+  <body>
+    <!--body-tags-open-->
+    <div id="app"></div>
+    <script
+      type="module"
+      src="/src/entry-client.js"
+    ></script>
+    <!--body-tags-->
+  </body>
+</html>

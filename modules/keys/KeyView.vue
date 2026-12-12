@@ -114,6 +114,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, provide, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
+import { useHead } from '@unhead/vue'
 import { makeAPIRequest } from '@/utils/request'
 import { buildNodes, orderedCouplets, terminalOtus, lowestCommonAncestor, descendantOtus } from './lib/tree.js'
 import { useKeyImages } from './composables/useKeyImages.js'
@@ -451,6 +452,28 @@ const meta = computed(() => ({
       ? listMeta.value.otus_count - (listMeta.value.otu_id ? 1 : 0)
       : null)
 }))
+
+// Page title and description for browsers and search engines
+const plainCitation = (html) => String(html || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim()
+const plainTitle = (html) => String(html || '').replace(/<[^>]+>/g, '').trim()
+useHead({
+  title: computed(() => (meta.value.title ? `${plainTitle(meta.value.title)} - ${__APP_ENV__.project_name}` : __APP_ENV__.project_name)),
+  meta: [
+    {
+      name: 'description',
+      content: computed(() =>
+        [
+          meta.value.title ? `${plainTitle(meta.value.title)}: interactive identification key in ${__APP_ENV__.project_name}.` : '',
+          meta.value.description || '',
+          meta.value.originCitation ? `From: ${plainCitation(meta.value.originCitation)}` : ''
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .slice(0, 300)
+      )
+    }
+  ]
+})
 
 // Primary source = the citation the curator flagged `is_original` in TaxonWorks
 // (exposed as metadata.origin_citation). No fallback: a key that only cites

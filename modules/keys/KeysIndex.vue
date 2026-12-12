@@ -233,6 +233,18 @@
 </template>
 
 <script setup>
+import { useHead } from '@unhead/vue'
+
+useHead({
+  title: `Identification keys - ${__APP_ENV__.project_name}`,
+  meta: [
+    {
+      name: 'description',
+      content:
+        'Identification keys to the hoverflies of Italy (Diptera, Syrphidae): interactive dichotomous keys to genera and species in the Syrphidae of Italy database.'
+    }
+  ]
+})
 import { useT as useMastheadT } from '@/utils/soiLang.js'
 
 const kt = useMastheadT({

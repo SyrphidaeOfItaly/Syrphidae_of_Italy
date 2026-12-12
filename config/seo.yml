@@ -1,0 +1,6 @@
+# Used by scripts/seo-pages.mjs (pages for search engines, see SEARCH_ENGINES.md)
+keys_description: 'Identification keys to the hoverflies of Italy (Diptera, Syrphidae): interactive dichotomous keys to genera and species in the Syrphidae of Italy database.'
+genus_pages:
+  path: /taxa/{name}/
+  root_taxon_name_id: 1095229
+  title: '{name} - genus profile'
