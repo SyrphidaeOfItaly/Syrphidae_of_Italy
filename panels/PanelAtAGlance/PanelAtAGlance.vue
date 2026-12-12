@@ -97,9 +97,36 @@
             </div>
             <SeasonBars
               v-if="months.some(Boolean)"
+              v-model:selected="selMonths"
               :values="months"
               :height="70"
+              selectable
             />
+            <p
+              v-if="months.some(Boolean)"
+              class="mt-1 text-xs soi-muted"
+            >
+              <template v-if="selMonths.length">
+                <span class="font-semibold">{{ monthsLabel }}</span>:
+                {{ selCount === 1 ? t('nRecords1') : t('nRecords', { n: selCount }) }}
+                ·
+                <RouterLink
+                  v-if="speciesName"
+                  :to="{ path: '/data', query: { species: speciesName, months: monthsQuery, view: 'records' } }"
+                  class="underline underline-offset-2"
+                  >{{ t('seeRecords') }}</RouterLink
+                >
+                ·
+                <button
+                  type="button"
+                  class="underline underline-offset-2"
+                  @click="selMonths = []"
+                >
+                  {{ t('clear') }}
+                </button>
+              </template>
+              <template v-else>{{ t('monthHint') }}</template>
+            </p>
             <p
               v-else
               class="text-sm soi-muted"
@@ -151,6 +178,10 @@
               <span class="font-semibold text-base-content">{{ hover }}</span>
               · {{ regionLine(hover) }}
             </template>
+            <template v-else-if="selMonths.length">
+              <span class="font-semibold">{{ monthsLabel }}</span>:
+              {{ regionNames.length ? regionNames.join(', ') : t('noRegionsInMonths') }}
+            </template>
             <template v-else>
               {{ regionNames.length ? t('nRegions', { n: regionNames.length }) : t('noRegions') }}
               <span
@@ -198,6 +229,10 @@ const t = useT({
     nRegions: 'Recorded in {n} regions',
     noRegions: 'No regional records yet',
     clickHint: 'Point to a region for details; click to see its records.',
+    monthHint: 'Click a month, or drag across several, to see where the species flies then.',
+    seeRecords: 'see these records',
+    clear: 'clear',
+    noRegionsInMonths: 'no regional records in these months',
     nRecords: '{n} records',
     nRecords1: '1 record',
     noneHere: 'no records',
@@ -231,6 +266,10 @@ const t = useT({
     nRegions: 'Presente in {n} regioni',
     noRegions: 'Nessun record regionale',
     clickHint: 'Passa su una regione per i dettagli; clicca per vederne i record.',
+    monthHint: 'Clicca un mese, o trascina su più mesi, per vedere dove vola la specie in quel periodo.',
+    seeRecords: 'vedi questi record',
+    clear: 'azzera',
+    noRegionsInMonths: 'nessun record regionale in questi mesi',
     nRecords: '{n} record',
     nRecords1: '1 record',
     noneHere: 'nessun record',
@@ -318,10 +357,27 @@ function regionOfRecord(r) {
   return hits.size === 1 ? [...hits][0] : null
 }
 
-// Per region: number of records and year range
+// Months picked on the flight-season bars (0-11); the map then shows only those months
+const selMonths = ref([])
+const inMonths = (r) => !selMonths.value.length || selMonths.value.includes(Number(r.month) - 1)
+const selCount = computed(() => italian.value.filter((r) => r.month && inMonths(r)).length)
+const monthsLabel = computed(() => {
+  const names = MONTHS[lang.value] || MONTHS.en
+  const m = [...selMonths.value].sort((a, b) => a - b)
+  if (!m.length) return ''
+  const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1)
+  return m.length === 1 ? cap(names[m[0]]) : `${cap(names[m[0]])}–${names[m[m.length - 1]]}`
+})
+// For links to the Data page: 1-based, "5" or "5-7"
+const monthsQuery = computed(() => {
+  const m = [...selMonths.value].sort((a, b) => a - b).map((x) => x + 1)
+  return !m.length ? undefined : m.length === 1 ? String(m[0]) : `${m[0]}-${m[m.length - 1]}`
+})
+
+// Per region: number of records and year range (only the selected months, if any)
 const regionStats = computed(() => {
   const m = {}
-  italian.value.forEach((r) => {
+  italian.value.filter(inMonths).forEach((r) => {
     const reg = regionOfRecord(r)
     if (!reg) return
     const s = (m[reg] ||= { n: 0, lo: null, hi: null })
@@ -354,7 +410,10 @@ const regionLabel = (name) => `${name}: ${regionLine(name)}`
 // Click: the SoI records of this species in that region (same link as the Distribution table)
 function openRegion(name) {
   if (!regionSet.value.has(name) || !speciesName.value) return
-  router.push({ path: '/data', query: { species: speciesName.value, region: name, view: 'records' } })
+  router.push({
+    path: '/data',
+    query: { species: speciesName.value, region: name, view: 'records', ...(monthsQuery.value ? { months: monthsQuery.value } : {}) }
+  })
 }
 const regionNames = computed(() => [...regionSet.value].sort())
 

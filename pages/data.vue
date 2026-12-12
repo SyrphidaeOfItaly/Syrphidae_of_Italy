@@ -164,8 +164,10 @@
             <div>
               <p class="dt-legend">{{ t('season') }}</p>
               <SeasonBars
+                v-model:selected="monthSel"
                 :values="monthCounts"
                 :height="90"
+                selectable
               />
             </div>
 
@@ -605,7 +607,8 @@ const t = useT({
     copyCite: 'Copy citation',
     copied: 'Copied ✓',
     yearsVal: '{a}–{b}',
-    rangeChip: 'Years {a}–{b}'
+    rangeChip: 'Years {a}–{b}',
+    monthsChip: 'Months'
   },
   it: {
     eyebrow: 'Dati',
@@ -689,7 +692,8 @@ const t = useT({
     copyCite: 'Copia la citazione',
     copied: 'Copiato ✓',
     yearsVal: '{a}–{b}',
-    rangeChip: 'Anni {a}–{b}'
+    rangeChip: 'Anni {a}–{b}',
+    monthsChip: 'Mesi'
   }
 })
 
@@ -723,6 +727,19 @@ const italyOnly = ref(route.query.scope !== 'all')
 const from = ref(route.query.from ? Number(route.query.from) : null)
 const to = ref(route.query.to ? Number(route.query.to) : null)
 const onlyMapped = ref(route.query.mapped === '1')
+// Months (0-11) picked on the season bars; in the address as months=5 or months=5-7 (1-12)
+function parseMonths(v) {
+  const m = String(v || '').match(/^(\d{1,2})(?:-(\d{1,2}))?$/)
+  if (!m) return []
+  const a = Number(m[1]), b = Number(m[2] || m[1])
+  if (a < 1 || b > 12 || a > b) return []
+  return Array.from({ length: b - a + 1 }, (_, k) => a - 1 + k)
+}
+const monthSel = ref(parseMonths(route.query.months))
+const monthsParam = computed(() => {
+  const m = [...monthSel.value].sort((a, b) => a - b).map((x) => x + 1)
+  return !m.length ? '' : m.length === 1 ? String(m[0]) : `${m[0]}-${m[m.length - 1]}`
+})
 const onlyTypes = ref(route.query.types === '1')
 const view = ref(VIEWS.includes(route.query.view) ? String(route.query.view) : 'species')
 const sort = ref(SORTS.includes(route.query.sort) ? String(route.query.sort) : 'name')
@@ -786,6 +803,7 @@ function matches(r, except) {
   if (to.value && (!r.year || r.year > to.value)) return false
   if (onlyMapped.value && r.lat === null) return false
   if (onlyTypes.value && !r.type) return false
+  if (except !== 'months' && monthSel.value.length && !monthSel.value.includes(r.month - 1)) return false
   return true
 }
 
@@ -808,9 +826,10 @@ const regionCounts = computed(() => {
   )
 })
 
+// The bars ignore the month filter itself, so the other months stay visible (dimmed)
 const monthCounts = computed(() => {
   const m = Array(12).fill(0)
-  filtered.value.forEach((r) => r.month && m[r.month - 1]++)
+  scoped.value.filter((r) => r.month && matches(r, 'months')).forEach((r) => m[r.month - 1]++)
   return m
 })
 
@@ -903,8 +922,17 @@ const active = computed(() => [
   ...(q.value.trim() ? [{ key: 'q', label: `“${q.value.trim()}”` }] : []),
   ...(from.value || to.value ? [{ key: 'years', label: t('rangeChip', { a: from.value || '…', b: to.value || '…' }) }] : []),
   ...(onlyMapped.value ? [{ key: 'mapped', label: t('mapped') }] : []),
-  ...(onlyTypes.value ? [{ key: 'types', label: t('types') }] : [])
+  ...(onlyTypes.value ? [{ key: 'types', label: t('types') }] : []),
+  ...(monthSel.value.length ? [{ key: 'months', label: monthsChip.value }] : [])
 ])
+const monthsChip = computed(() => {
+  const names = isIt.value
+    ? ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre']
+    : ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const m = [...monthSel.value].sort((a, b) => a - b)
+  const span = m.length === 1 ? names[m[0]] : `${names[m[0]]}–${names[m[m.length - 1]]}`
+  return `${t('monthsChip')}: ${span}`
+})
 
 function setFacet(key, value) {
   sel[key] = sel[key] === value ? '' : value
@@ -917,14 +945,15 @@ function clear(key) {
   if (key === 'years') from.value = to.value = null
   if (key === 'mapped') onlyMapped.value = false
   if (key === 'types') onlyTypes.value = false
+  if (key === 'months') monthSel.value = []
 }
 function clearAll() {
   FACETS.forEach((f) => (sel[f.key] = ''))
-  ;['q', 'years', 'mapped', 'types'].forEach(clear)
+  ;['q', 'years', 'mapped', 'types', 'months'].forEach(clear)
 }
 
 watch(
-  [q, () => ({ ...sel }), italyOnly, from, to, onlyMapped, onlyTypes, view, sort],
+  [q, () => ({ ...sel }), italyOnly, from, to, onlyMapped, onlyTypes, monthSel, view, sort],
   () => {
     limit.value = 100
     router.replace({
@@ -936,6 +965,7 @@ watch(
         ...(to.value ? { to: String(to.value) } : {}),
         ...(onlyMapped.value ? { mapped: '1' } : {}),
         ...(onlyTypes.value ? { types: '1' } : {}),
+        ...(monthsParam.value ? { months: monthsParam.value } : {}),
         ...(view.value !== 'species' ? { view: view.value } : {}),
         ...(sort.value !== 'name' ? { sort: sort.value } : {})
       }
